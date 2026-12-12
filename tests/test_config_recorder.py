@@ -1,10 +1,13 @@
 """配置与事件聚合、热键校验测试。"""
 
+import ctypes
 import json
+import sys
+from types import ModuleType, SimpleNamespace
 
 from snapstep.config import Config, load_config, save_config
 from snapstep.recorder import EventAggregator
-from snapstep.ui.tray import DEFAULT_HOTKEY, safe_hotkey, validate_hotkey
+from snapstep.ui.tray import DEFAULT_HOTKEY, TrayApp, safe_hotkey, validate_hotkey
 
 # ---------- Config ----------
 
@@ -19,6 +22,30 @@ def test_config_roundtrip(tmp_path, monkeypatch):
     assert loaded.api.base_url == "https://example.com/v1"
     assert loaded.privacy.privacy_mode is True
     assert loaded.hotkey == cfg.hotkey
+    assert list(tmp_path.iterdir()) == [tmp_path / "config.json"]
+
+
+def test_config_save_failure_preserves_previous_file(tmp_path, monkeypatch):
+    path = tmp_path / "config.json"
+    path.write_text('{"hotkey": "old"}', encoding="utf-8")
+    monkeypatch.setattr("snapstep.config.config_path", lambda: path)
+
+    def fail_replace(_source, _target):
+        raise PermissionError("file is in use")
+
+    monkeypatch.setattr("pathlib.Path.replace", fail_replace)
+    cfg = Config()
+    cfg.hotkey = "<ctrl>+<alt>+q"
+
+    try:
+        save_config(cfg)
+    except PermissionError:
+        pass
+    else:
+        raise AssertionError("save_config should report a failed replacement")
+
+    assert path.read_text(encoding="utf-8") == '{"hotkey": "old"}'
+    assert list(tmp_path.iterdir()) == [path]
 
 
 def test_config_tolerant_load(tmp_path, monkeypatch):
@@ -88,3 +115,43 @@ def test_validate_hotkey_rejects_bad():
 def test_safe_hotkey_fallback():
     assert safe_hotkey("<ctrl>+<alt>+q") == "<ctrl>+<alt>+q"
     assert safe_hotkey("import os") == DEFAULT_HOTKEY
+
+
+def test_hotkey_conflict_starts_pynput_fallback(monkeypatch):
+    starts = []
+
+    class FakeListener:
+        daemon = False
+
+        def start(self):
+            starts.append(True)
+
+    pynput = ModuleType("pynput")
+    pynput.keyboard = SimpleNamespace(GlobalHotKeys=lambda _mapping: FakeListener())
+    monkeypatch.setitem(sys.modules, "pynput", pynput)
+
+    tray = SimpleNamespace(
+        _hotkey=None,
+        _hotkey_status="",
+        _try_register_hotkey=lambda: False,
+        _hotkey_fired=lambda: None,
+        config=SimpleNamespace(hotkey="<ctrl>+<alt>+q"),
+    )
+
+    assert TrayApp._start_hotkey(tray) is True
+    assert starts == [True]
+    assert tray._hotkey is not None
+    assert "备用监听器" in tray._hotkey_status
+
+
+def test_windows_hotkey_registration_conflict_is_reported(monkeypatch):
+    class FakeUser32:
+        @staticmethod
+        def RegisterHotKey(_window, _identifier, _modifiers, _key):
+            return 0
+
+    monkeypatch.setattr("snapstep.ui.tray.sys.platform", "win32")
+    monkeypatch.setattr(ctypes, "windll", SimpleNamespace(user32=FakeUser32()))
+    tray = SimpleNamespace(config=SimpleNamespace(hotkey="<ctrl>+<alt>+q"))
+
+    assert TrayApp._try_register_hotkey(tray) is False

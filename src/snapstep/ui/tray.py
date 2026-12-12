@@ -148,6 +148,7 @@ class TrayApp(QObject):
         self.recorder = None
         self.last_session_dir: Path | None = None
         self._hotkey = None  # pynput GlobalHotKeys 实例
+        self._hotkey_status = "全局快捷键尚未启动。"
         self.overlay = Overlay()
 
         self.tray = QSystemTrayIcon(QIcon(_tray_icon_path(False)))
@@ -185,7 +186,7 @@ class TrayApp(QObject):
         self._start_hotkey()
         self.tray.showMessage(
             "SnapStep 已启动",
-            f"按 {self.config.hotkey} 或点击托盘图标开始录制",
+            f"{self._hotkey_status}\n也可点击托盘图标开始录制。",
             QSystemTrayIcon.Information,
             4000,
         )
@@ -256,25 +257,35 @@ class TrayApp(QObject):
 
     # ---------- 快捷键 ----------
 
-    def _start_hotkey(self) -> None:
+    def _start_hotkey(self) -> bool:
         """注册全局快捷键：优先 Win32 RegisterHotKey（OS 级、最可靠），
         失败（如被其它程序占用）时回退 pynput GlobalHotKeys。"""
         old = self._hotkey
         if old is not None:
             old.stop()
             self._hotkey = None
+        self._hotkey_status = "全局快捷键不可用，请使用托盘菜单录制。"
         if self._try_register_hotkey():
-            return
+            return True
         try:
             from pynput import keyboard
         except Exception:
             log_error("hotkey: pynput unavailable, tray menu only")
-            return
+            self._hotkey_status = "全局快捷键不可用，请使用托盘菜单录制。"
+            return False
         combo = safe_hotkey(self.config.hotkey)
-        self._hotkey = keyboard.GlobalHotKeys({combo: self._hotkey_fired})
-        self._hotkey.daemon = True
-        self._hotkey.start()
+        try:
+            self._hotkey = keyboard.GlobalHotKeys({combo: self._hotkey_fired})
+            self._hotkey.daemon = True
+            self._hotkey.start()
+        except Exception as exc:
+            self._hotkey = None
+            self._hotkey_status = f"全局快捷键启动失败：{exc}。请使用托盘菜单录制。"
+            log_error(f"hotkey: GlobalHotKeys failed: {exc}")
+            return False
+        self._hotkey_status = f"快捷键 {combo} 已由备用监听器接管。"
         log_info(f"hotkey: GlobalHotKeys fallback on {combo}")
+        return True
 
     def _try_register_hotkey(self) -> bool:
         """用 Win32 RegisterHotKey 注册热键（线程内消息循环）。
@@ -306,10 +317,22 @@ class TrayApp(QObject):
         WM_HOTKEY = 0x0312
         user32 = ctypes.windll.user32
 
+        registered = threading.Event()
+        registration_lock = threading.Lock()
+        registration = {"succeeded": False, "timed_out": False}
+
         def _loop() -> None:
             if not user32.RegisterHotKey(None, 0xB00B, mod_bits, vk):
                 log_error("hotkey: RegisterHotKey failed (conflict?)")
+                registered.set()
                 return
+            with registration_lock:
+                if registration["timed_out"]:
+                    user32.UnregisterHotKey(None, 0xB00B)
+                    registered.set()
+                    return
+                registration["succeeded"] = True
+                registered.set()
             msg = wintypes.MSG()
             log_info(f"hotkey: RegisterHotKey active ({parts})")
             while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
@@ -318,7 +341,21 @@ class TrayApp(QObject):
 
         thread = threading.Thread(target=_loop, daemon=True)
         thread.start()
+        if not registered.wait(timeout=2):
+            with registration_lock:
+                if registered.is_set():
+                    succeeded = registration["succeeded"]
+                else:
+                    registration["timed_out"] = True
+                    succeeded = False
+                    log_error("hotkey: RegisterHotKey timed out")
+            if not succeeded:
+                return False
+        if not registration["succeeded"]:
+            thread.join(timeout=0.1)
+            return False
         self._hotkey = _HotkeyHandle(thread)
+        self._hotkey_status = f"快捷键 {self.config.hotkey} 已启用。"
         return True
 
     def _hotkey_fired(self) -> None:
@@ -379,6 +416,14 @@ class TrayApp(QObject):
         if dialog.run():
             self.config = load_config()
             self._start_hotkey()
+            from ..config import config_path
+
+            self.tray.showMessage(
+                "设置已保存",
+                f"配置文件：{config_path()}\n{self._hotkey_status}",
+                QSystemTrayIcon.Information,
+                6000,
+            )
 
     def _quit(self) -> None:
         if self.recorder is not None:
@@ -411,5 +456,5 @@ def run_gui() -> int:
     from PySide6.QtWidgets import QApplication
 
     QApplication(sys.argv)
-    TrayApp()
-    return QApplication.instance().exec()
+    tray_app = TrayApp()
+    return tray_app.app.exec()

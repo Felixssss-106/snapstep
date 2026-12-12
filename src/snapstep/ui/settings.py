@@ -116,7 +116,7 @@ class SettingsDialog:
         buttons.addStretch(1)
         btn_save = QPushButton("保存")
         btn_save.setDefault(True)
-        btn_save.clicked.connect(dialog.accept)
+        btn_save.clicked.connect(self._save_and_accept)
         btn_cancel = QPushButton("取消")
         btn_cancel.clicked.connect(dialog.reject)
         buttons.addWidget(btn_save)
@@ -149,8 +149,9 @@ class SettingsDialog:
 
     def run(self) -> bool:
         """打开对话框；返回 True 表示用户保存了设置。"""
-        if self._dialog.exec() != self._dialog.Accepted:
-            return False
+        return self._dialog.exec() == self._dialog.Accepted
+
+    def _save_and_accept(self) -> None:
         from .tray import safe_hotkey
 
         new_hotkey = safe_hotkey(self.edit_hotkey.text().strip())
@@ -167,5 +168,15 @@ class SettingsDialog:
         self.cfg.export.format = self.combo_format.currentText()
         self.cfg.export.embed_images = self.check_embed.isChecked()
         self.cfg.export.dir = self.edit_export_dir.text().strip()
-        save_config(self.cfg)
-        return True
+        try:
+            save_config(self.cfg)
+        except OSError as exc:
+            from PySide6.QtWidgets import QMessageBox
+
+            QMessageBox.critical(
+                self._dialog,
+                "保存失败",
+                f"设置无法写入配置文件：\n{exc}",
+            )
+            return
+        self._dialog.accept()
