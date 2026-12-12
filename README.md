@@ -3,20 +3,6 @@
 **按一次快捷键，把你的操作变成图文教程。**
 Record your screen, get a step-by-step guide — automatically.
 
-[![Test](https://github.com/Felixssss-106/snapstep/actions/workflows/test.yml/badge.svg)](https://github.com/Felixssss-106/snapstep/actions/workflows/test.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.10%2B-blue)](pyproject.toml)
-
-![SnapStep 演示：录屏自动生成图文教程](docs/demo.gif)
-
-| 生成的 HTML 教程 | 导出的 Markdown |
-|---|---|
-| ![HTML 教程](docs/screenshots/guide-html.png) | ![Markdown 成品](docs/screenshots/guide-md.png) |
-
-SnapStep 在后台监听你的鼠标和键盘：每次点击自动截图并标记位置，输入的文本自动记录。
-停止录制后，一份带序号截图的图文教程就生成好了 —— 支持 **Markdown / HTML / Word**，
-可选接入大模型把文案写得更自然。**开源版 Scribe / Tango 平替，数据完全保存在本地。**
-
 ---
 
 ## ✨ 特性
@@ -119,8 +105,6 @@ snapstep config set api.api_key 你的key
 - [ ] macOS 支持
 
 ## 注意：软件可能存在问题
-V0.1.0版本已知问题：快捷键无法使用，截屏延迟不合适，v0.2.0已修复（v0.1.0已废弃）；
-自动过滤无效点击功能可能会漏记录，目前正在修复
 
 欢迎按 [issues](https://github.com/Felixssss-106/snapstep/issues) 提需求。
 
