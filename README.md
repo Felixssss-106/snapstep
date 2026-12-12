@@ -10,8 +10,7 @@ Record your screen, get a step-by-step guide — automatically.
 - **一键录制**：系统托盘常驻，全局快捷键（默认 `Ctrl+Alt+S`）随时开始/停止
 - **自动截屏标注**：点击处自动画高亮圈 + 步骤序号，输入的文本自动记进步骤里
 - **三种导出**：Markdown（贴 wiki/仓库）、HTML（单文件内嵌截图，直接发人）、Word（正式文档）
-- **AI 文案（可选）**：填一个 OpenAI 兼容 API 即可让大模型写标题和步骤描述，
-  预设支持 GLM / DeepSeek / OpenAI，本地模型（Ollama / LM Studio）也行
+- **AI 文案（可选）**：填一个 OpenAI 或 Anthropic 协议 API 即可让大模型写标题和步骤描述
 - **零配置可用**：不配 AI 也能用，本地模板自动生成每步文案
 - **隐私优先**：本机处理，无任何遥测；隐私模式一键停止截屏；密码框输入自动隐藏（尽力检测）
 
