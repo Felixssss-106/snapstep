@@ -62,17 +62,10 @@ snapstep demo                       # 不录制，直接生成一份示例教程
 设置界面选预设填 API Key 即可；也可命令行：
 
 ```bash
-snapstep config set api.base_url https://open.bigmodel.cn/api/paas/v4
-snapstep config set api.model glm-4-flash
+snapstep config set api.base_url 供应商BaseURL
+snapstep config set api.model 模型名
 snapstep config set api.api_key 你的key
 ```
-
-| 预设 | Base URL | 模型示例 |
-|---|---|---|
-| GLM 智谱 | `https://open.bigmodel.cn/api/paas/v4` | `glm-4-flash` |
-| DeepSeek | `https://api.deepseek.com/v1` | `deepseek-chat` |
-| OpenAI | `https://api.openai.com/v1` | `gpt-4o-mini` |
-| 本地模型 | `http://127.0.0.1:11434/v1` | Ollama / LM Studio 任意模型 |
 
 不配置或调用失败时自动退回本地模板文案，**教程永远能生成**。
 
@@ -92,8 +85,8 @@ snapstep config set api.api_key 你的key
 | 数据 | 全程本机 | 操作录屏上传云端 |
 | 离线 | 完全可用（无 AI 模式） | 不可用 |
 | 导出 | Markdown / HTML / Word | 受付费档限制 |
-| AI | 自带 key，任意 OpenAI 兼容模型 | 内置不可换 |
-| 平台 | Windows（macOS 在路线图） | 浏览器扩展 |
+| AI | 自定义任意 OpenAI 和 Anthropic 协议模型 | 内置不可换 |
+| 平台 | Windows | 浏览器扩展 |
 
 ## 🗺 Roadmap
 
@@ -101,7 +94,6 @@ snapstep config set api.api_key 你的key
 - [ ] AI 视觉模型读懂截图，写出更准确的按钮/控件描述
 - [ ] 敏感信息智能打码（手机号/邮箱/头像区域）
 - [ ] PDF 导出、团队模板
-- [ ] macOS 支持
 
 ## 注意：软件可能存在问题
 
