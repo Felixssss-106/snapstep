@@ -15,11 +15,13 @@ def test_config_roundtrip(tmp_path, monkeypatch):
     monkeypatch.setattr("snapstep.config.config_path", lambda: tmp_path / "config.json")
     cfg = Config()
     cfg.api.base_url = "https://example.com/v1"
+    cfg.api.protocol = "anthropic"
     cfg.privacy.privacy_mode = True
     save_config(cfg)
 
     loaded = load_config()
     assert loaded.api.base_url == "https://example.com/v1"
+    assert loaded.api.protocol == "anthropic"
     assert loaded.privacy.privacy_mode is True
     assert loaded.hotkey == cfg.hotkey
     assert list(tmp_path.iterdir()) == [tmp_path / "config.json"]
@@ -50,11 +52,17 @@ def test_config_save_failure_preserves_previous_file(tmp_path, monkeypatch):
 
 def test_config_tolerant_load(tmp_path, monkeypatch):
     path = tmp_path / "config.json"
-    path.write_text(json.dumps({"hotkey": "<ctrl>+<f9>"}), encoding="utf-8")
+    path.write_text(
+        json.dumps(
+            {"hotkey": "<ctrl>+<f9>", "capture": {"filter_idle_clicks": True}}
+        ),
+        encoding="utf-8",
+    )
     monkeypatch.setattr("snapstep.config.config_path", lambda: path)
     cfg = load_config()
     assert cfg.hotkey == "<ctrl>+<f9>"
     assert cfg.capture.settle_max_ms == 1500  # 缺失字段走默认值（旧配置的 delay_ms 已废弃）
+    assert cfg.capture.filter_idle_clicks is False
 
 
 # ---------- EventAggregator ----------
@@ -75,6 +83,34 @@ def test_aggregator_clicks_and_typing():
     assert steps[0].typed_runs[0].text == "关键词续写"
     assert steps[0].window_title == "浏览器"
     assert steps[1].typed_runs[0].is_secret is True
+
+
+def test_recorder_keeps_right_click_scroll_and_enter_actions(monkeypatch, tmp_path):
+    from pynput import keyboard, mouse
+
+    from snapstep.recorder import Recorder
+
+    cfg = Config()
+    cfg.privacy.privacy_mode = True
+    recorder = Recorder(cfg, out_dir=tmp_path)
+    monkeypatch.setattr("snapstep.recorder.active_window_title", lambda: "Test window")
+
+    recorder._on_click(10, 20, mouse.Button.right, True)
+    recorder._on_click(10, 20, mouse.Button.right, False)
+    recorder._on_click(10, 20, mouse.Button.left, True)
+    recorder._on_click(30, 40, mouse.Button.left, False)
+    recorder._on_scroll(10, 20, 0, -1)
+    recorder._on_scroll(10, 20, 0, -2)
+    recorder._on_key_press(keyboard.Key.enter)
+
+    assert [step.action for step in recorder.agg.session.steps] == [
+        "right_click",
+        "drag",
+        "scroll_down",
+        "press_enter",
+    ]
+    assert recorder.agg.session.steps[1].drag_end_x == 30
+    assert recorder.agg.session.steps[2].action == "scroll_down"
 
 
 def test_aggregator_typing_before_click_creates_step():

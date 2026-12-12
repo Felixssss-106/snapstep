@@ -56,7 +56,13 @@ def generate_and_export(
 
     use_ai = cfg.ai_enabled() if use_ai is None else (use_ai and cfg.ai_enabled())
     ai = (
-        AIWriter(cfg.api.base_url, cfg.api.api_key, cfg.api.model, cfg.api.language)
+        AIWriter(
+            cfg.api.base_url,
+            cfg.api.api_key,
+            cfg.api.model,
+            cfg.api.language,
+            cfg.api.protocol,
+        )
         if use_ai
         else None
     )

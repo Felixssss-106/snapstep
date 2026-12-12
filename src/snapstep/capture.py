@@ -42,9 +42,12 @@ class ScreenCapture:
     def capture_point(self, x: int, y: int) -> tuple[Image.Image, dict]:
         """截取包含 (x, y) 的显示器，返回 (PIL 图像, monitor 字典)。"""
         mon = self.monitor_for_point(x, y)
-        shot = self._client().grab(mon)
-        img = Image.frombytes("RGB", shot.size, shot.bgra, "raw", "BGRX")
-        return img, mon
+        return self.grab_monitor(mon), mon
+
+    def grab_monitor(self, monitor: dict) -> Image.Image:
+        """截取指定显示器。每个 Recorder 捕获线程拥有独立的 mss 实例。"""
+        shot = self._client().grab(monitor)
+        return Image.frombytes("RGB", shot.size, shot.bgra, "raw", "BGRX")
 
 
 def save_screenshot(
@@ -88,23 +91,31 @@ def settle_grab(
     max_wait_ms: int,
     poll_ms: int = 150,
     stable_diff: float = 1.5,
+    minimum_wait_ms: int = 350,
 ) -> tuple[Image.Image, int]:
-    """轮询截屏直到画面连续两帧几乎不变（界面稳定），或超时。
+    """等待界面有机会响应点击，再取连续稳定的画面，或在上限后取最新画面。
 
     返回 (稳定帧图像, 实际等待毫秒数)。
     """
-    deadline = time.monotonic() + max(max_wait_ms, 0) / 1000
+    started = time.monotonic()
+    deadline = started + max(max_wait_ms, 0) / 1000
     last = capture.grab_monitor(monitor)
-    waited = 0
+    stable_samples = 0
     while True:
-        if time.monotonic() >= deadline:
-            return last, waited
-        time.sleep(poll_ms / 1000)
-        waited += poll_ms
+        now = time.monotonic()
+        if now >= deadline:
+            return last, round((now - started) * 1000)
+        time.sleep(min(poll_ms / 1000, max(0, deadline - now)))
         current = capture.grab_monitor(monitor)
+        now = time.monotonic()
         if mean_diff(last, current) < stable_diff:
-            return current, waited
+            stable_samples += 1
+        else:
+            stable_samples = 0
         last = current
+        waited_ms = (now - started) * 1000
+        if waited_ms >= minimum_wait_ms and stable_samples >= 2:
+            return current, round(waited_ms)
 
 
 def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:

@@ -48,12 +48,14 @@ class EventAggregator:
         click_y: int,
         monitor: dict,
         window_title: str = "",
+        action: str = "click",
     ) -> Step:
         with self._lock:
             step = Step(
                 index=len(self.session.steps) + 1,
                 created_at=datetime.now().isoformat(timespec="seconds"),
                 window_title=window_title,
+                action=action,
                 click_x=click_x,
                 click_y=click_y,
                 monitor_left=monitor.get("left", 0),
@@ -113,8 +115,12 @@ class Recorder:
         self._secret_len = 0  # 当前密码缓冲字符数
         self._run_is_secret = False  # 当前键入段是否始于密码框
         self._modifiers: set[str] = set()
+        self._pressed_mouse_buttons: dict[object, tuple[int, int]] = {}
+        self._scroll_step: Step | None = None
+        self._scroll_last_at = 0.0
         self._flush_timer: threading.Timer | None = None
         self._lock = threading.Lock()
+        self._capture_lock = threading.Lock()
         self._stopped = threading.Event()
         self._capture_threads: list[threading.Thread] = []
 
@@ -127,7 +133,7 @@ class Recorder:
         self._keyboard_listener = keyboard.Listener(
             on_press=self._on_key_press, on_release=self._on_key_release
         )
-        self._mouse_listener = mouse.Listener(on_click=self._on_click)
+        self._mouse_listener = mouse.Listener(on_click=self._on_click, on_scroll=self._on_scroll)
         self._keyboard_listener.start()
         self._mouse_listener.start()
 
@@ -141,9 +147,11 @@ class Recorder:
                     listener.stop()
             # 等在途的截屏线程落地（立即帧很快；稳定帧最多 settle_max_ms + 轮询间隔）
             budget = self.config.capture.settle_max_ms / 1000 + 1.0
-            for thread in self._capture_threads:
+            with self._capture_lock:
+                capture_threads = list(self._capture_threads)
+                self._capture_threads.clear()
+            for thread in capture_threads:
                 thread.join(timeout=max(budget, 0.5))
-            self._capture_threads.clear()
             self.finalize_session()
             self.agg.session.save(self.session_dir)
         return self.agg.session, self.session_dir
@@ -153,15 +161,40 @@ class Recorder:
     def _on_click(self, x: int, y: int, button, pressed: bool) -> None:
         from pynput import mouse
 
-        if not pressed or button != mouse.Button.left:
+        if self._stopped.is_set():
             return
+        self._scroll_step = None
+        button_names = {
+            mouse.Button.left: "left_click",
+            mouse.Button.right: "right_click",
+            mouse.Button.middle: "middle_click",
+        }
+        if button not in button_names:
+            return
+        if pressed:
+            self._pressed_mouse_buttons[button] = (x, y)
+            return
+        start = self._pressed_mouse_buttons.pop(button, None)
+        if start is None:
+            return
+        start_x, start_y = start
+        end_x, end_y = x, y
+        dragged = (end_x - start_x) ** 2 + (end_y - start_y) ** 2 > 64
         self._flush_typing()
         step = self.agg.begin_step(
-            click_x=x,
-            click_y=y,
+            click_x=start_x,
+            click_y=start_y,
             monitor={},
             window_title=active_window_title(),
+            action="drag" if dragged else button_names[button],
         )
+        if dragged:
+            step.drag_end_x = end_x
+            step.drag_end_y = end_y
+        capture_x, capture_y = (end_x, end_y) if dragged else (start_x, start_y)
+        self._capture_step(step, capture_x, capture_y)
+
+    def _capture_step(self, step: Step, x: int, y: int) -> None:
         if self.on_step_captured:
             try:
                 self.on_step_captured(step)
@@ -169,11 +202,38 @@ class Recorder:
                 pass
         if self.config.privacy.privacy_mode:
             return
-        thread = threading.Thread(
-            target=self._capture_candidates, args=(step, x, y), daemon=True
+        with self._capture_lock:
+            if self._stopped.is_set():
+                return
+            thread = threading.Thread(
+                target=self._capture_candidates, args=(step, x, y), daemon=True
+            )
+            self._capture_threads.append(thread)
+            thread.start()
+
+    def _on_scroll(self, x: int, y: int, dx: int, dy: int) -> None:
+        if self._stopped.is_set():
+            return
+        if dy:
+            direction = "scroll_down" if dy < 0 else "scroll_up"
+        else:
+            direction = "scroll_right" if dx > 0 else "scroll_left"
+        now = time.monotonic()
+        if self._scroll_step is not None and now - self._scroll_last_at < 0.45:
+            self._scroll_step.action = direction
+            self._scroll_last_at = now
+            return
+        self._flush_typing()
+        step = self.agg.begin_step(
+            click_x=x,
+            click_y=y,
+            monitor={},
+            window_title=active_window_title(),
+            action=direction,
         )
-        self._capture_threads.append(thread)
-        thread.start()
+        self._scroll_step = step
+        self._scroll_last_at = now
+        self._capture_step(step, x, y)
 
     def _capture_candidates(self, step: Step, x: int, y: int) -> None:
         """为一步截取两帧候选：立即帧 + 稳定帧（最终选用哪帧在 finalize 时决定）。"""
@@ -215,12 +275,35 @@ class Recorder:
     def _on_key_press(self, key) -> None:
         from pynput import keyboard
 
+        self._scroll_step = None
         name = self._modifier_name(key)
         if name:
             self._modifiers.add(name)
             return
-        if key in (keyboard.Key.enter, keyboard.Key.tab):
+        action_keys = {
+            keyboard.Key.enter: "press_enter",
+            keyboard.Key.tab: "press_tab",
+            keyboard.Key.esc: "press_escape",
+            keyboard.Key.up: "press_up",
+            keyboard.Key.down: "press_down",
+            keyboard.Key.left: "press_left",
+            keyboard.Key.right: "press_right",
+        }
+        if key in action_keys:
             self._flush_typing()
+            if not self._stopped.is_set():
+                from pynput.mouse import Controller
+
+                position = Controller().position
+                x, y = position
+                step = self.agg.begin_step(
+                    click_x=x,
+                    click_y=y,
+                    monitor={},
+                    window_title=active_window_title(),
+                    action=action_keys[key],
+                )
+                self._capture_step(step, x, y)
             return
         if key == keyboard.Key.backspace:
             with self._lock:

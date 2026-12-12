@@ -143,6 +143,7 @@ class TrayApp(QObject):
         self.app = QApplication.instance() or QApplication(sys.argv)
         self.app.setQuitOnLastWindowClosed(False)
         self.app.setApplicationName("SnapStep")
+        self.app.setWindowIcon(QIcon(_tray_icon_path(False)))
 
         self.config = load_config()
         self.recorder = None

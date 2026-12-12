@@ -7,7 +7,6 @@ import tempfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-# 设置界面里的 API 预设（OpenAI 兼容端点）
 API_PRESETS: dict[str, dict[str, str]] = {
     "GLM 智谱": {
         "base_url": "https://open.bigmodel.cn/api/paas/v4",
@@ -23,13 +22,14 @@ API_PRESETS: dict[str, dict[str, str]] = {
     },
     "自定义": {"base_url": "", "model": ""},
 }
+CONFIG_SCHEMA_VERSION = 2
 
 
 @dataclass
 class CaptureConfig:
     settle_max_ms: int = 1500  # 点击后等待界面稳定的上限，期间持续比对帧，稳定即取「稳定帧」
     image_format: str = "png"
-    filter_idle_clicks: bool = True  # 停止时自动剔除画面无变化且无输入的无效点击
+    filter_idle_clicks: bool = False  # 默认保留无画面变化的操作，避免漏录
 
 
 @dataclass
@@ -40,6 +40,7 @@ class PrivacyConfig:
 
 @dataclass
 class ApiConfig:
+    protocol: str = "openai"
     base_url: str = ""  # 为空时不调用 AI，走本地模板文案
     api_key: str = ""
     model: str = ""
@@ -87,6 +88,7 @@ def load_config() -> Config:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError):
         return cfg
+    schema_version = data.get("_schema_version", 1)
     cfg.hotkey = data.get("hotkey", cfg.hotkey)
     for section, cls in (
         ("capture", CaptureConfig),
@@ -99,13 +101,18 @@ def load_config() -> Config:
         for f in cls.__dataclass_fields__:
             if f in raw:
                 setattr(current, f, raw[f])
+    if not isinstance(schema_version, int) or schema_version < CONFIG_SCHEMA_VERSION:
+        # 旧版本默认打开了相似画面过滤，升级后改为保留所有操作步骤。
+        cfg.capture.filter_idle_clicks = False
     return cfg
 
 
 def save_config(cfg: Config) -> Path:
     path = config_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    payload = json.dumps(asdict(cfg), ensure_ascii=False, indent=2)
+    data = asdict(cfg)
+    data["_schema_version"] = CONFIG_SCHEMA_VERSION
+    payload = json.dumps(data, ensure_ascii=False, indent=2)
     temporary_path: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(

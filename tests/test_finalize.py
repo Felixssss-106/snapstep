@@ -2,7 +2,7 @@
 
 from PIL import Image
 
-from snapstep.capture import mean_diff, save_screenshot
+from snapstep.capture import mean_diff, save_screenshot, settle_grab
 from snapstep.config import Config
 from snapstep.models import Step, TypedRun
 from snapstep.recorder import Recorder
@@ -27,6 +27,18 @@ def test_mean_diff_same_and_different(tmp_path):
     assert mean_diff(a, b) > 10  # 明显不同的画面
 
 
+def test_settle_grab_waits_for_ui_to_respond():
+    class StableCapture:
+        def grab_monitor(self, monitor):  # noqa: ARG002
+            return _img((40, 40, 40))
+
+    image, waited = settle_grab(
+        StableCapture(), {}, max_wait_ms=1000, poll_ms=100, minimum_wait_ms=300
+    )
+    assert image.size == (400, 300)
+    assert waited >= 300
+
+
 def _recorder(tmp_path):
     return Recorder(Config(), out_dir=tmp_path)
 
@@ -48,6 +60,7 @@ def test_finalize_selects_settled_when_immediate_is_stale(tmp_path):
 def test_finalize_renumbers_after_filter(tmp_path):
     """无键入且画面无变化的点击被剔除，剩余步骤重新编号。"""
     rec = _recorder(tmp_path)
+    rec.config.capture.filter_idle_clicks = True
     blank = save_screenshot(_img((40, 40, 40)), tmp_path, 0)
     changed = save_screenshot(_img((220, 220, 220), mark=True), tmp_path, 0)
     rec.agg.session.steps = [
@@ -77,6 +90,7 @@ def test_filter_disabled_keeps_all(tmp_path):
 def test_privacy_mode_idle_filter_by_window(tmp_path):
     """隐私模式无截图：同窗口且无键入的连续点击被剔除。"""
     rec = _recorder(tmp_path)
+    rec.config.capture.filter_idle_clicks = True
     rec.agg.session.steps = [
         Step(index=1, window_title="记事本"),
         Step(index=2, window_title="记事本"),  # 无变化无输入 → 剔除

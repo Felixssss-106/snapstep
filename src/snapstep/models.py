@@ -28,14 +28,17 @@ class TypedRun:
 
 @dataclass
 class Step:
-    """一个操作步骤：一次左键点击 + 其后紧随的键入。"""
+    """一个操作步骤：鼠标或键盘动作，以及其后紧随的键入。"""
 
     index: int = 0
     created_at: str = ""
     window_title: str = ""
+    action: str = "click"
     # 点击位置：虚拟屏幕绝对像素
     click_x: int = 0
     click_y: int = 0
+    drag_end_x: int | None = None
+    drag_end_y: int | None = None
     # 点击所在显示器的边界（mss 风格），用于导出时按比例标注
     monitor_left: int = 0
     monitor_top: int = 0

@@ -1,16 +1,32 @@
-# SnapStep 📸
+<div align="center">
+  <img src="src/snapstep/resources/icon.png" width="96" alt="SnapStep 图标" />
+  <h1>SnapStep</h1>
+  <p>把屏幕操作整理成清晰、可分享的步骤教程</p>
+  <p>Record your screen and turn your workflow into a step-by-step guide.</p>
+  <p>
+    <a href="https://github.com/Felixssss-106/snapstep/actions/workflows/test.yml"><img src="https://github.com/Felixssss-106/snapstep/actions/workflows/test.yml/badge.svg" alt="Test" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
+    <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="Python 3.10+" /></a>
+  </p>
+</div>
 
-**按一次快捷键，把你的操作变成图文教程。**
-Record your screen, get a step-by-step guide — automatically.
+| 生成的 HTML 教程 | 导出的 Markdown |
+|---|---|
+| ![HTML 教程](docs/screenshots/guide-html.png) | ![Markdown 成品](docs/screenshots/guide-md.png) |
+
+SnapStep 在后台监听你的鼠标和键盘：点击、拖动、滚轮和常见导航键会自动成为步骤，输入的文本也会记录。
+停止录制后，一份带序号截图的图文教程就生成好了 —— 支持 **Markdown / HTML / Word**，
+可选接入大模型把文案写得更自然。**开源版 Scribe / Tango 平替，数据完全保存在本地。**
 
 ---
 
 ## ✨ 特性
 
 - **一键录制**：系统托盘常驻，全局快捷键（默认 `Ctrl+Alt+S`）随时开始/停止
-- **自动截屏标注**：点击处自动画高亮圈 + 步骤序号，输入的文本自动记进步骤里
+- **记录常用操作**：左/右/中键点击、拖动、滚轮、回车、Tab 和方向键都可成为步骤，输入文本自动记入步骤
+- **自动截屏标注**：先留出界面响应时间，再连续检查画面稳定状态，点击处自动画高亮圈 + 步骤序号
 - **三种导出**：Markdown（贴 wiki/仓库）、HTML（单文件内嵌截图，直接发人）、Word（正式文档）
-- **AI 文案（可选）**：填一个 OpenAI 或 Anthropic 协议 API 即可让大模型写标题和步骤描述
+- **AI 文案（可选）**：支持 OpenAI 与 Anthropic API 协议，填写 Base URL、模型和 API Key 即可
 - **零配置可用**：不配 AI 也能用，本地模板自动生成每步文案
 - **隐私优先**：本机处理，无任何遥测；隐私模式一键停止截屏；密码框输入自动隐藏（尽力检测）
 
@@ -42,7 +58,7 @@ pytest            # 跑测试
 启动后托盘出现图标：
 
 1. 按 `Ctrl+Alt+S`（或托盘菜单「开始录制」）
-2. 像平常一样操作 —— 每次左键点击自动成为一步
+2. 像平常一样操作 —— 点击、拖动、滚轮、回车、Tab 和方向键会自动成为步骤
 3. 再按 `Ctrl+Alt+S` 停止，教程自动导出并弹窗提示
 
 右键托盘图标可打开会话文件夹、重新导出、修改设置。
@@ -53,19 +69,25 @@ pytest            # 跑测试
 snapstep record                     # 录制，回车结束，自动导出
 snapstep record --format md --no-ai # 指定格式、跳过 AI
 snapstep export ~/.snapstep/sessions/20260912-101010 -f all   # 导出已有会话
-snapstep config set api.base_url https://api.deepseek.com/v1  # 命令行改配置
+snapstep config set api.base_url https://your-api-host/v1  # 命令行改配置
 snapstep demo                       # 不录制，直接生成一份示例教程验证安装
 ```
 
 ## 🤖 AI 文案配置
 
-设置界面选预设填 API Key 即可；也可命令行：
+填写 Base URL、模型和 API Key；选择 API 协议可通过命令行设置：
 
 ```bash
-snapstep config set api.base_url 供应商BaseURL
-snapstep config set api.model 模型名
+snapstep config set api.protocol openai  # 或 anthropic
+snapstep config set api.base_url https://your-api-host/v1
+snapstep config set api.model your-model-name
 snapstep config set api.api_key 你的key
 ```
+
+| 协议 | 请求路径 | Base URL 示例 |
+|---|---|---|
+| OpenAI 协议 | `/chat/completions` | `https://your-api-host/v1` |
+| Anthropic 协议 | `/v1/messages` | `https://your-api-host` |
 
 不配置或调用失败时自动退回本地模板文案，**教程永远能生成**。
 
@@ -85,19 +107,20 @@ snapstep config set api.api_key 你的key
 | 数据 | 全程本机 | 操作录屏上传云端 |
 | 离线 | 完全可用（无 AI 模式） | 不可用 |
 | 导出 | Markdown / HTML / Word | 受付费档限制 |
-| AI | 自定义任意 OpenAI 和 Anthropic 协议模型 | 内置不可换 |
-| 平台 | Windows | 浏览器扩展 |
+| AI | 自带 key，任意 OpenAI 兼容模型 | 内置不可换 |
+| 平台 | Windows（macOS 在路线图） | 浏览器扩展 |
 
 ## 🗺 Roadmap
 
+- [ ] 录制后复核步骤，可删除、排序和补拍截图
+- [ ] 暂停 / 继续录制，方便跳过无关操作
 - [ ] 录屏讲解语音 → 自动转写进步骤文案（ASR）
 - [ ] AI 视觉模型读懂截图，写出更准确的按钮/控件描述
 - [ ] 敏感信息智能打码（手机号/邮箱/头像区域）
 - [ ] PDF 导出、团队模板
+- [ ] macOS 支持
 
-## 注意：软件可能存在问题
-
-欢迎按 [issues](https://github.com/Felixssss-106/snapstep/issues) 提需求。
+欢迎通过 [Issues](https://github.com/Felixssss-106/snapstep/issues) 提交反馈和功能建议。
 
 ## 🧪 开发
 

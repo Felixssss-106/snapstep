@@ -58,6 +58,18 @@ def test_template_writer_en():
     assert "Guide" in session.title
 
 
+def test_template_writer_describes_non_left_click_actions():
+    session = Session(
+        steps=[
+            Step(index=1, action="right_click"),
+            Step(index=2, action="scroll_down"),
+        ]
+    )
+    TemplateWriter().write(session)
+    assert "右键点击" in session.steps[0].description
+    assert "向下滚动" in session.steps[1].description
+
+
 def test_template_writer_respects_existing_copy():
     session = _demo_session()
     session.steps[0].title = "自定义标题"
@@ -125,3 +137,36 @@ def test_ai_writer_failure_falls_back_to_template(monkeypatch):
     used = apply_copy(session, TemplateWriter("zh"), writer)
     assert used == "template"
     assert session.title and session.steps[0].title
+
+
+def test_anthropic_protocol_uses_messages_api(monkeypatch):
+    import json
+
+    import snapstep.writer as writer_module
+
+    seen = {}
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps({"content": [{"type": "text", "text": "{}"}]}).encode()
+
+    class FakeOpener:
+        def open(self, request, timeout):
+            seen["request"] = request
+            seen["timeout"] = timeout
+            return FakeResponse()
+
+    monkeypatch.setattr(writer_module, "validate_endpoint", lambda url: None)
+    monkeypatch.setattr(writer_module, "_OPENER", FakeOpener())
+    ai = AIWriter("https://example.com", "secret", "model", protocol="anthropic")
+
+    assert ai._chat("{}") == "{}"
+    assert seen["request"].full_url == "https://example.com/v1/messages"
+    assert seen["request"].get_header("X-api-key") == "secret"
+    assert seen["request"].get_header("Anthropic-version") == "2026-10-21"

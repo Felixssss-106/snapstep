@@ -1,4 +1,4 @@
-"""教程文案生成：AI（OpenAI 兼容端点）与本地模板双路径。
+"""教程文案生成：AI（OpenAI / Anthropic 协议）与本地模板双路径。
 
 - AIWriter：仅用标准库 urllib 直连 /chat/completions，不引入任何 SDK。
 - TemplateWriter：零配置兜底，无 API key 也能产出可读的步骤文档。
@@ -98,7 +98,24 @@ class TemplateWriter:
             parts = []
             if step.window_title:
                 parts.append(f'In "{step.window_title}"')
-            parts.append("click the target")
+            action_labels = {
+                "left_click": "click the target",
+                "right_click": "right-click the target",
+                "middle_click": "middle-click the target",
+                "drag": "drag the target",
+                "scroll_up": "scroll up",
+                "scroll_down": "scroll down",
+                "scroll_left": "scroll left",
+                "scroll_right": "scroll right",
+                "press_enter": "press Enter",
+                "press_tab": "press Tab",
+                "press_escape": "press Escape",
+                "press_up": "press the Up arrow",
+                "press_down": "press the Down arrow",
+                "press_left": "press the Left arrow",
+                "press_right": "press the Right arrow",
+            }
+            parts.append(action_labels.get(step.action, "click the target"))
             typed = step.typed_text()
             if typed:
                 parts.append(f'and type "{typed}"')
@@ -109,7 +126,24 @@ class TemplateWriter:
             parts = []
             if step.window_title:
                 parts.append(f"在「{step.window_title}」中")
-            parts.append("点击目标位置")
+            action_labels = {
+                "left_click": "左键点击",
+                "right_click": "右键点击",
+                "middle_click": "中键点击",
+                "drag": "拖动目标",
+                "scroll_up": "向上滚动",
+                "scroll_down": "向下滚动",
+                "scroll_left": "向左滚动",
+                "scroll_right": "向右滚动",
+                "press_enter": "按回车",
+                "press_tab": "按 Tab",
+                "press_escape": "按 Esc",
+                "press_up": "按上方向键",
+                "press_down": "按下方向键",
+                "press_left": "按左方向键",
+                "press_right": "按右方向键",
+            }
+            parts.append(action_labels.get(step.action, "点击目标位置"))
             typed = step.typed_text()
             if typed:
                 parts.append(f"输入「{typed}」")
@@ -144,12 +178,18 @@ class AIWriter:
     )
 
     def __init__(
-        self, base_url: str, api_key: str, model: str, language: str = "zh"
+        self,
+        base_url: str,
+        api_key: str,
+        model: str,
+        language: str = "zh",
+        protocol: str = "openai",
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.model = model
         self.language = language
+        self.protocol = protocol
 
     # -- 对外 ------------------------------------------------------
 
@@ -178,11 +218,20 @@ class AIWriter:
             typed = step.typed_text()
             item = {
                 "step": step.index,
+                "action": step.action,
                 "window": step.window_title,
                 "typed": typed or None,
                 "password_typed": step.has_secret() or None,
                 "click": f"({step.rel_x:.0%}, {step.rel_y:.0%}) of screen",
             }
+            if step.drag_end_x is not None and step.drag_end_y is not None:
+                end_x = (step.drag_end_x - step.monitor_left) / max(
+                    step.monitor_width, 1
+                )
+                end_y = (step.drag_end_y - step.monitor_top) / max(
+                    step.monitor_height, 1
+                )
+                item["drag_to"] = f"({end_x:.0%}, {end_y:.0%}) of screen"
             items.append({k: v for k, v in item.items() if v is not None})
         return json.dumps(
             {"total_steps": len(session.steps), "actions": items},
@@ -191,24 +240,46 @@ class AIWriter:
 
     def _chat(self, user_message: str) -> str:
         validate_endpoint(self.base_url)
-        url = f"{self.base_url}/chat/completions"
-        body = json.dumps(
-            {
-                "model": self.model,
-                "temperature": 0.3,
-                "messages": [
-                    {"role": "system", "content": self._system_prompt()},
-                    {"role": "user", "content": user_message},
-                ],
+        if self.protocol == "anthropic":
+            url = (
+                f"{self.base_url}/messages"
+                if self.base_url.endswith("/v1")
+                else f"{self.base_url}/v1/messages"
+            )
+            body = json.dumps(
+                {
+                    "model": self.model,
+                    "max_tokens": 2048,
+                    "temperature": 0.3,
+                    "system": self._system_prompt(),
+                    "messages": [{"role": "user", "content": user_message}],
+                }
+            ).encode("utf-8")
+            headers = {
+                "Content-Type": "application/json",
+                "x-api-key": self.api_key,
+                "anthropic-version": "2026-10-21",
             }
-        ).encode("utf-8")
+        else:
+            url = f"{self.base_url}/chat/completions"
+            body = json.dumps(
+                {
+                    "model": self.model,
+                    "temperature": 0.3,
+                    "messages": [
+                        {"role": "system", "content": self._system_prompt()},
+                        {"role": "user", "content": user_message},
+                    ],
+                }
+            ).encode("utf-8")
+            headers = {
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {self.api_key}",
+            }
         request = urllib.request.Request(
             url,
             data=body,
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {self.api_key}",
-            },
+            headers=headers,
         )
         try:
             with _OPENER.open(request, timeout=90) as resp:
@@ -219,6 +290,12 @@ class AIWriter:
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             raise WriterError(f"无法连接 {self.base_url}：{exc}") from exc
         try:
+            if self.protocol == "anthropic":
+                return "\n".join(
+                    block["text"]
+                    for block in payload["content"]
+                    if block.get("type") == "text"
+                )
             return payload["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:
             raise WriterError(f"API 响应格式异常：{payload}") from exc
