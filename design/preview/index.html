@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>SnapStep 界面预览</title>
+<style>
+  :root{--bg:#101216;--side:#16191F;--line:#262B34;--ink:#E8EBF0;--ink-2:#B9C0CC;--muted:#7F8898;--blue:#2F6FED;--rec:#F53F3F;
+    --font:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif}
+  *,*::before,*::after{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{font-family:var(--font);font-size:14px;line-height:1.6;color:var(--ink);background:var(--bg);display:grid;grid-template-columns:280px 1fr;overflow:hidden}
+  h1,h2,h3,p,ul{margin:0;padding:0}
+  ul{list-style:none}
+  a{color:inherit;text-decoration:none}
+  .side{background:var(--side);border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;overflow-y:auto}
+  .brand{display:flex;gap:12px;align-items:center;padding:0 8px 18px}
+  .brand svg{width:38px;height:38px;border-radius:9px;flex:none}
+  .brand b{display:block;font-size:16px}
+  .brand span{font-size:12px;color:var(--muted)}
+  .dir{margin-bottom:16px}
+  .dir-head{display:flex;align-items:center;gap:8px;padding:6px 8px}
+  .dir-head b{font-size:13px}
+  .dir-head span{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:10px;padding:0 8px}
+  .dir a{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:8px;color:var(--ink-2);font-size:13.5px}
+  .dir a i{width:6px;height:6px;border-radius:50%;background:var(--line);flex:none}
+  .dir a:hover{background:rgba(255,255,255,.05)}
+  .dir a.on{background:rgba(47,111,237,.18);color:#fff}
+  .dir a.on i{background:var(--blue)}
+  .legend{margin-top:auto;border-top:1px solid var(--line);padding:14px 8px 0;font-size:12px;color:var(--muted);line-height:1.7}
+  .legend b{color:var(--ink-2);font-weight:600}
+  .sw{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+  main{display:grid;grid-template-rows:auto 1fr auto;min-width:0;min-height:0}
+  .bar{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding:18px 24px 14px}
+  .bar h1{font-size:19px;font-weight:650}
+  .bar p{font-size:13px;color:var(--muted);margin-top:2px;max-width:760px}
+  .links{display:flex;gap:8px;flex:none}
+  .links a{height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line);display:inline-flex;align-items:center;font-size:13px;color:var(--ink-2)}
+  .links a:hover{border-color:#3A4250;color:#fff}
+  .stage{position:relative;overflow:hidden;margin:0 24px;border-radius:12px;background:#0B0D10;box-shadow:inset 0 0 0 1px var(--line)}
+  .canvas{position:absolute;left:0;top:0;width:1280px;height:800px;transform-origin:0 0}
+  iframe{width:1280px;height:800px;border:0;display:block;background:#000}
+  .notes{padding:14px 24px 18px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-height:230px;overflow-y:auto}
+  .note{background:var(--side);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .note h3{font-size:12px;font-weight:650;color:var(--muted);letter-spacing:.06em;margin-bottom:6px}
+  .note li{font-size:13px;color:var(--ink-2);line-height:1.65;padding-left:12px;position:relative}
+  .note li::before{content:"";position:absolute;left:0;top:10px;width:4px;height:4px;border-radius:50%;background:var(--muted)}
+  .note li + li{margin-top:4px}
+</style>
+</head>
+<body>
+<aside class="side">
+  <div class="brand">
+    <svg viewBox="0 0 256 256"><rect width="256" height="256" rx="56" fill="#2F6FED"/><g fill="#fff"><rect x="64" y="158" width="44" height="18" rx="8"/><rect x="72" y="130" width="52" height="18" rx="8"/><rect x="80" y="102" width="60" height="18" rx="8"/></g><circle cx="192" cy="74" r="17" fill="#fff"/></svg>
+    <div><b>SnapStep 界面预览</b><span>3 个方向 · 10 个画面</span></div>
+  </div>
+  <nav id="nav"></nav>
+  <div class="legend">
+    <p><b>配色</b></p>
+    <p><i class="sw" style="background:#2F6FED"></i>图标蓝 #2F6FED（待机 / 主操作）</p>
+    <p><i class="sw" style="background:#F53F3F"></i>录制红 #F53F3F（录制 / 步骤序号）</p>
+    <p style="margin-top:6px"><b>说明</b>　这是 HTML 预览，用来确认布局和气质。方向 A 的主窗口是新增设想，现状是纯托盘应用。</p>
+  </div>
+</aside>
+<main>
+  <header class="bar">
+    <div><h1 id="title"></h1><p id="desc"></p></div>
+    <div class="links"><a id="open" target="_blank" rel="noopener">独立页面</a><a id="png" target="_blank" rel="noopener">查看 PNG</a></div>
+  </header>
+  <div class="stage" id="stage"><div class="canvas" id="canvas"><iframe id="frame" title="界面预览"></iframe></div></div>
+  <section class="notes" id="notes"></section>
+</main>
+<script>
+var DIRS = [
+  { key: "a", name: "方向 A · 工作台", tag: "新增主窗口" },
+  { key: "b", name: "方向 B · 专注", tag: "强化托盘与悬浮" },
+  { key: "c", name: "方向 C · 文档感", tag: "文档即产品" }
+];
+var SCREENS = [
+  { id: "a-home", dir: "a", name: "主窗口 · 首页", page: "a-home.html", png: "shots/a-home.png",
+    desc: "给 SnapStep 一个主窗口：首页回答三件事，怎么开始录、最近录了什么、当前配置是什么。",
+    notes: [["设想", ["主窗口是新增设想，现状是纯托盘应用。", "托盘菜单里的「打开会话文件夹」变成首页的最近教程列表。"]],
+            ["要点", ["录制按钮只做一件事，快捷键直接写在旁边。", "录制中主窗口可最小化，窗口内同步显示已捕获的步骤。"]],
+            ["Qt 落地", ["QMainWindow + QStackedWidget；最近教程用 QListView + 自定义 delegate。", "窗口阴影需 QGraphicsDropShadowEffect，QSS 不支持 box-shadow。"]]] },
+  { id: "a-home-rec", dir: "a", name: "主窗口 · 录制中", page: "a-home.html?state=rec", png: "shots/a-home-state-rec.png",
+    desc: "录制中的首页：计时、已捕获步骤、暂停 / 备注 / 停止都在同一张卡片里。",
+    notes: [["要点", ["右侧实时列出最近三步，用户能确认「刚才那一下被记下来了」。", "主操作仍是停止录制，暂停和备注是次级按钮。"]],
+            ["现状对应", ["暂停 / 继续、添加备注、停止录制均已存在于托盘菜单。", "当前没有主窗口，这套状态需要新写。"]],
+            ["Qt 落地", ["步骤列表用信号 step_captured 驱动，计时用 QTimer。"]]] },
+  { id: "a-editor", dir: "a", name: "步骤整理", page: "a-editor.html", png: "shots/a-editor.png",
+    desc: "左列步骤、中间截图、右列文字，三栏各管一件事。",
+    notes: [["设想", ["文案在进入整理前就已生成，用户在此基础上改。", "当前实现是整理窗口关闭后才生成文案。"]],
+            ["现状对应", ["上移 / 下移 / 删除、替换 / 补拍截图、打码（高斯模糊 / 纯色遮挡）、撤销，均与现有 SessionEditorDialog 一致。", "标题、控件名称、说明三个输入框位置不变。"]],
+            ["Qt 落地", ["框选沿用现有 QRubberBand；打码工具栏收进截图上方。"]]] },
+  { id: "a-settings", dir: "a", name: "设置 · 录制", page: "a-settings.html", png: "shots/a-settings.png",
+    desc: "15 个配置项按「录制 / AI 文案 / 导出 / 关于」分页，每页只回答一件事。",
+    notes: [["要点", ["每项配置都配一句人话解释，控件统一靠右。", "录制中不可修改设置的限制写在底部。"]],
+            ["现状对应", ["配置项与现有 SettingsDialog 一一对应，没有新增项。", "界面稳定等待上限、自动过滤无效点击、控件名称记录都已包含。"]],
+            ["Qt 落地", ["QTabWidget + QFormLayout；开关用自绘 Switch 控件。"]]] },
+  { id: "a-settings-ai", dir: "a", name: "设置 · AI 文案", page: "a-settings.html?tab=ai", png: "shots/a-settings-tab-ai.png",
+    desc: "AI 页顶部先给结论：已配置就用 AI，失败自动退回本地模板。",
+    notes: [["要点", ["预设、协议用分段控件，Base URL / 模型 / Key 自动带出。", "页脚说明只有文字摘要会发给 API，截图不上传。"]],
+            ["现状对应", ["预设 GLM 智谱 / DeepSeek / OpenAI / 自定义，协议 openai / anthropic，语言 zh / en，均与 config.py 一致。"]],
+            ["Qt 落地", ["API Key 沿用 QLineEdit.Password + 眼睛按钮切换显示。"]]] },
+  { id: "b-desktop", dir: "b", name: "录制胶囊与托盘菜单", page: "b-desktop.html", png: "shots/b-desktop.png",
+    desc: "不做主窗口，把精力放在三件小事：录制胶囊、托盘菜单、整理窗口。",
+    notes: [["要点", ["暂停 / 备注 / 停止从托盘菜单提到桌面上，位置仍在右上角。", "托盘菜单顶部显示录制状态，主动作「停止录制」高亮。"]],
+            ["与现状的差异", ["现有悬浮标签是点击穿透的纯文字；改成可交互胶囊后要考虑遮挡，建议支持拖动。", "备注输入期间自动暂停录制，这是现有逻辑。"]],
+            ["Qt 落地", ["无边框 QWidget（FramelessWindowHint + WA_TranslucentBackground）自绘；菜单头部用 QWidgetAction。"]]] },
+  { id: "b-editor", dir: "b", name: "步骤整理（深色）", page: "b-editor.html", png: "shots/b-editor.png",
+    desc: "步骤用底部胶片条排列，适合按顺序看图；前移 / 后移比上移 / 下移更顺手。",
+    notes: [["要点", ["截图是主角，占据最大区域；文字字段收在右侧。", "打码工具栏与截图同宽，框选后直接应用。"]],
+            ["现状对应", ["功能与现有 SessionEditorDialog 完全相同，只是换了布局和主题。"]],
+            ["Qt 落地", ["QListView 横向 + IconMode；选中帧加 2px 蓝色描边。"]]] },
+  { id: "c-record", dir: "c", name: "录制条与托盘菜单", page: "c-record.html", png: "shots/c-record.png",
+    desc: "录制条是纸质文档的延伸：步骤数用图标里的「台阶」表示，每捕获一步长高一格。",
+    notes: [["要点", ["备注直接在录制条里输入，不弹独立对话框。", "托盘菜单用 Windows 默认浅色，和系统一致。"]],
+            ["现状对应", ["录制位置、暂停 / 备注 / 停止、更新提示均沿用现有托盘逻辑。"]],
+            ["Qt 落地", ["台阶用 QPainter 画 7 根圆角矩形，随步骤数增长。"]]] },
+  { id: "c-doc", dir: "c", name: "教程文档", page: "c-doc.html", png: "shots/c-doc.png",
+    desc: "整理就是直接编辑最终文档：所见即导出效果，左侧目录、右侧属性。",
+    notes: [["设想", ["文案在进入整理前就已生成（见方向 A 的说明）。", "排版与导出的 report.html.j2 同一套：红色序号、卡片、截图。"]],
+            ["要点", ["选中的步骤用蓝色描边，排序和删除按钮浮在卡片右上角。", "打码、替换、补拍都收在右侧属性栏。"]],
+            ["Qt 落地", ["中间文档可用 QWebEngineView 渲染导出模板并做编辑，或用 QTextDocument 另写一套。"]]] },
+  { id: "c-done", dir: "c", name: "导出完成", page: "c-doc.html?state=done", png: "shots/c-doc-state-done.png",
+    desc: "导出完成只给一个明确结果和下一步动作，其他格式指向设置或命令行。",
+    notes: [["要点", ["文件名和完整路径直接显示，「打开」就在旁边。", "需要其他格式时给出设置入口和 snapstep export -f all 命令。"]],
+            ["现状对应", ["导出文件名 guide.html / guide.md / guide.docx，自定义目录按 SnapStep-<时间戳> 建子文件夹。"]],
+            ["Qt 落地", ["QDialog 居中 + 半透明遮罩；路径用 QFileInfo 格式化。"]]] }
+];
+
+var nav = document.getElementById("nav");
+DIRS.forEach(function (d) {
+  var box = document.createElement("div");
+  box.className = "dir";
+  box.innerHTML = '<div class="dir-head"><b>' + d.name + '</b><span>' + d.tag + '</span></div>';
+  SCREENS.filter(function (s) { return s.dir === d.key; }).forEach(function (s) {
+    var a = document.createElement("a");
+    a.href = "#" + s.id;
+    a.dataset.id = s.id;
+    a.innerHTML = '<i></i>' + s.name;
+    box.appendChild(a);
+  });
+  nav.appendChild(box);
+});
+
+var frame = document.getElementById("frame");
+function show(id) {
+  var s = SCREENS.filter(function (x) { return x.id === id; })[0] || SCREENS[0];
+  if (frame.getAttribute("src") !== s.page) frame.setAttribute("src", s.page);
+  document.getElementById("title").textContent = s.name;
+  document.getElementById("desc").textContent = s.desc;
+  document.getElementById("open").href = s.page;
+  document.getElementById("png").href = s.png;
+  document.querySelectorAll(".dir a").forEach(function (a) { a.classList.toggle("on", a.dataset.id === s.id); });
+  var notes = document.getElementById("notes");
+  notes.innerHTML = "";
+  s.notes.forEach(function (n) {
+    var box = document.createElement("div");
+    box.className = "note";
+    box.innerHTML = "<h3>" + n[0] + "</h3><ul>" + n[1].map(function (t) { return "<li>" + t + "</li>"; }).join("") + "</ul>";
+    notes.appendChild(box);
+  });
+  document.title = "SnapStep 界面预览 · " + s.name;
+}
+function fit() {
+  var st = document.getElementById("stage").getBoundingClientRect();
+  var k = Math.min((st.width - 24) / 1280, (st.height - 24) / 800);
+  var c = document.getElementById("canvas");
+  c.style.transform = "scale(" + k + ")";
+  c.style.left = Math.max(12, (st.width - 1280 * k) / 2) + "px";
+  c.style.top = Math.max(12, (st.height - 800 * k) / 2) + "px";
+}
+window.addEventListener("hashchange", function () { show(location.hash.slice(1)); });
+window.addEventListener("resize", fit);
+show(location.hash.slice(1) || SCREENS[0].id);
+fit();
+</script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>SnapStep 界面预览 · 方向 A 工作台 · 步骤整理</title>
+<link rel="stylesheet" href="assets/base.css">
+<link rel="stylesheet" href="assets/a.css">
+<link rel="stylesheet" href="assets/a-extra.css">
+</head>
+<body class="dir-a">
+<div class="artboard">
+  <div class="win editor">
+    <header class="titlebar">
+      <span class="logo" data-logo="idle"></span>
+      <span class="t">整理录制步骤 — 发布新文章</span>
+      <span class="sp"></span>
+      <div class="caption"><span data-icon="win-min"></span><span data-icon="win-max"></span><span class="close" data-icon="win-close"></span></div>
+    </header>
+    <div class="ed-top">
+      <div class="ed-meta">
+        <b>发布新文章</b>
+        <span class="chip">3 步</span>
+        <span class="chip"><i data-icon="clock"></i>今天 10:24 录制</span>
+        <span class="chip ai"><i data-icon="sparkles"></i>AI 文案已配置</span>
+      </div>
+      <div class="ed-tip">停止录制后自动进入，可随时跳过</div>
+    </div>
+    <div class="ed-body">
+      <aside class="ed-steps">
+        <div class="ed-steps-head">步骤</div>
+        <ol class="step-list">
+          <li>
+            <i data-icon="grip"></i><span class="num">1</span>
+            <div class="sl-text"><b>填写文章标题</b><span>输入「操作手册」</span></div>
+            <div class="sl-thumb shot" data-fs="title" data-n="1"></div>
+          </li>
+          <li class="on">
+            <i data-icon="grip"></i><span class="num">2</span>
+            <div class="sl-text"><b>选择分类</b><span>点击「分类」下拉框</span></div>
+            <div class="sl-thumb shot" data-fs="form" data-n="2"></div>
+          </li>
+          <li>
+            <i data-icon="grip"></i><span class="num">3</span>
+            <div class="sl-text"><b>确认发布</b><span>输入「文章已就绪，点击确认」</span></div>
+            <div class="sl-thumb shot" data-fs="confirm" data-n="3"></div>
+          </li>
+        </ol>
+        <div class="ed-steps-foot">
+          <button class="btn ghost sm"><i data-icon="up"></i>上移</button>
+          <button class="btn ghost sm"><i data-icon="down"></i>下移</button>
+          <button class="btn ghost sm danger-text"><i data-icon="trash"></i>删除</button>
+        </div>
+      </aside>
+      <section class="ed-shot">
+        <div class="ed-toolbar">
+          <button class="btn ghost sm"><i data-icon="image"></i>替换截图…</button>
+          <button class="btn ghost sm"><i data-icon="camera"></i>补拍截图</button>
+          <span class="sep"></span>
+          <span class="select">高斯模糊<i data-icon="down"></i></span>
+          <button class="btn primary sm"><i data-icon="blur"></i>打码选区</button>
+          <button class="btn ghost sm"><i data-icon="undo"></i>撤销</button>
+        </div>
+        <div class="ed-canvas">
+          <div class="ed-img shot" data-fs="form" data-n="2" data-sel="33.2,24.3,9.4,14"></div>
+        </div>
+        <div class="ed-hint"><i data-icon="info"></i>在截图上拖动，框选需要打码的区域；原始截图会保留，可随时撤销。</div>
+      </section>
+      <aside class="ed-inspector">
+        <div><div class="field-label">步骤标题</div><div class="input focus">选择分类</div></div>
+        <div><div class="field-label">控件名称<span class="opt">自动识别，可修改</span></div><div class="input">分类 下拉框</div></div>
+        <div><div class="field-label">步骤说明</div><div class="textarea">在「分类」下拉框中选择「帮助中心」，让文章出现在帮助中心栏目。</div></div>
+        <div><div class="field-label">输入内容</div><div class="typed"><i data-icon="keyboard"></i>（无）</div></div>
+        <div><div class="field-label">截图</div><div class="meta-list">1920 × 1080 · PNG · 界面稳定后截取</div></div>
+      </aside>
+    </div>
+    <footer class="ed-foot">
+      <span class="status">修改完成后点击「完成并导出」。</span>
+      <button class="btn ghost">跳过整理</button>
+      <button class="btn primary"><i data-icon="export"></i>完成并导出</button>
+    </footer>
+  </div>
+</div>
+<script src="assets/preview.js"></script>
+</body>
+</html>

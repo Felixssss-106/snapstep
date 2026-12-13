@@ -5,6 +5,8 @@ import json
 import sys
 from types import ModuleType, SimpleNamespace
 
+import pytest
+
 from snapstep.config import Config, load_config, save_config
 from snapstep.recorder import EventAggregator
 from snapstep.ui.tray import DEFAULT_HOTKEY, TrayApp, safe_hotkey, validate_hotkey
@@ -65,6 +67,43 @@ def test_config_tolerant_load(tmp_path, monkeypatch):
     assert cfg.capture.filter_idle_clicks is False
 
 
+def test_config_corrupt_types_are_sanitized(tmp_path, monkeypatch):
+    path = tmp_path / "config.json"
+    path.write_text(
+        json.dumps(
+            {
+                "hotkey": 42,
+                "capture": {
+                    "settle_max_ms": "slow",
+                    "filter_idle_clicks": "yes",
+                },
+                "privacy": [],
+                "api": {"protocol": "vendor-json", "language": "fr"},
+                "export": {"format": "xps"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr("snapstep.config.config_path", lambda: path)
+
+    cfg = load_config()
+
+    assert cfg.hotkey == Config().hotkey
+    assert cfg.capture.settle_max_ms == 1500
+    assert cfg.capture.filter_idle_clicks is False
+    assert cfg.privacy.privacy_mode is False
+    assert cfg.api.protocol == "openai"
+    assert cfg.api.language == "zh"
+    assert cfg.export.format == "html"
+
+
+def test_config_non_object_root_falls_back_to_defaults(tmp_path, monkeypatch):
+    path = tmp_path / "config.json"
+    path.write_text("[]", encoding="utf-8")
+    monkeypatch.setattr("snapstep.config.config_path", lambda: path)
+    assert load_config() == Config()
+
+
 # ---------- EventAggregator ----------
 
 def test_aggregator_clicks_and_typing():
@@ -85,23 +124,24 @@ def test_aggregator_clicks_and_typing():
     assert steps[1].typed_runs[0].is_secret is True
 
 
-def test_recorder_keeps_right_click_scroll_and_enter_actions(monkeypatch, tmp_path):
-    from pynput import keyboard, mouse
-
+def test_recorder_keeps_right_click_scroll_and_enter_actions(
+    monkeypatch, tmp_path, fake_pynput
+):
     from snapstep.recorder import Recorder
 
     cfg = Config()
     cfg.privacy.privacy_mode = True
+    cfg.capture.capture_control_names = False
     recorder = Recorder(cfg, out_dir=tmp_path)
     monkeypatch.setattr("snapstep.recorder.active_window_title", lambda: "Test window")
 
-    recorder._on_click(10, 20, mouse.Button.right, True)
-    recorder._on_click(10, 20, mouse.Button.right, False)
-    recorder._on_click(10, 20, mouse.Button.left, True)
-    recorder._on_click(30, 40, mouse.Button.left, False)
+    recorder._on_click(10, 20, fake_pynput.mouse.Button.right, True)
+    recorder._on_click(10, 20, fake_pynput.mouse.Button.right, False)
+    recorder._on_click(10, 20, fake_pynput.mouse.Button.left, True)
+    recorder._on_click(30, 40, fake_pynput.mouse.Button.left, False)
     recorder._on_scroll(10, 20, 0, -1)
     recorder._on_scroll(10, 20, 0, -2)
-    recorder._on_key_press(keyboard.Key.enter)
+    recorder._on_key_press(fake_pynput.keyboard.Key.enter)
 
     assert [step.action for step in recorder.agg.session.steps] == [
         "right_click",
@@ -111,6 +151,188 @@ def test_recorder_keeps_right_click_scroll_and_enter_actions(monkeypatch, tmp_pa
     ]
     assert recorder.agg.session.steps[1].drag_end_x == 30
     assert recorder.agg.session.steps[2].action == "scroll_down"
+
+
+def test_recorder_pause_ignores_actions_and_resume_records_again(
+    monkeypatch, tmp_path, fake_pynput
+):
+    from snapstep.recorder import Recorder
+
+    cfg = Config()
+    cfg.privacy.privacy_mode = True
+    cfg.capture.capture_control_names = False
+    recorder = Recorder(cfg, out_dir=tmp_path)
+    monkeypatch.setattr("snapstep.recorder.active_window_title", lambda: "Test window")
+
+    recorder._on_click(10, 20, fake_pynput.mouse.Button.left, True)
+    recorder._on_click(10, 20, fake_pynput.mouse.Button.left, False)
+    recorder.pause()
+    recorder._on_click(30, 40, fake_pynput.mouse.Button.left, True)
+    recorder._on_click(30, 40, fake_pynput.mouse.Button.left, False)
+    recorder._on_scroll(30, 40, 0, -1)
+    recorder._on_key_press(fake_pynput.keyboard.Key.enter)
+
+    assert len(recorder.agg.session.steps) == 1
+    assert recorder.paused is True
+
+    recorder.resume()
+    recorder._on_key_press(fake_pynput.keyboard.Key.enter)
+    assert [step.action for step in recorder.agg.session.steps] == [
+        "left_click",
+        "press_enter",
+    ]
+
+
+def test_recorder_records_shortcuts_without_treating_them_as_text(
+    monkeypatch, tmp_path, fake_pynput
+):
+    from snapstep.recorder import Recorder
+
+    cfg = Config()
+    cfg.privacy.privacy_mode = True
+    cfg.capture.capture_control_names = False
+    recorder = Recorder(cfg, out_dir=tmp_path)
+    monkeypatch.setattr("snapstep.recorder.active_window_title", lambda: "Editor")
+
+    recorder._on_key_press(fake_pynput.keyboard.Key.ctrl_l)
+    recorder._on_key_press(fake_pynput.keyboard.alnum("s"))
+    recorder._on_key_release(fake_pynput.keyboard.alnum("s"))
+    recorder._on_key_release(fake_pynput.keyboard.Key.ctrl_l)
+    recorder._on_key_press(fake_pynput.keyboard.Key.ctrl_l)
+    recorder._on_key_press(fake_pynput.keyboard.Key.shift_l)
+    recorder._on_key_press(fake_pynput.keyboard.alnum("p"))
+
+    steps = recorder.agg.session.steps
+    assert [step.action for step in steps] == ["shortcut", "shortcut"]
+    assert [step.shortcut for step in steps] == ["Ctrl+S", "Ctrl+Shift+P"]
+    assert all(not step.typed_runs for step in steps)
+
+
+def test_shift_letter_and_plain_typing_are_not_shortcuts(
+    monkeypatch, tmp_path, fake_pynput
+):
+    from snapstep.recorder import Recorder
+
+    cfg = Config()
+    cfg.privacy.privacy_mode = True
+    cfg.capture.capture_control_names = False
+    recorder = Recorder(cfg, out_dir=tmp_path)
+    monkeypatch.setattr("snapstep.recorder.active_window_title", lambda: "Editor")
+
+    recorder._on_key_press(fake_pynput.keyboard.Key.shift_l)
+    recorder._on_key_press(fake_pynput.keyboard.alnum("A"))
+    recorder._on_key_release(fake_pynput.keyboard.alnum("A"))
+    recorder._on_key_release(fake_pynput.keyboard.Key.shift_l)
+    recorder._on_key_press(fake_pynput.keyboard.alnum("b"))
+    recorder._on_key_release(fake_pynput.keyboard.alnum("b"))
+    recorder._flush_typing()
+
+    # 纯打字不产生快捷键步骤；文本作为键入内容留在步骤里
+    assert all(step.action != "shortcut" for step in recorder.agg.session.steps)
+    assert recorder.agg.session.steps[0].typed_text() == "Ab"
+
+
+def test_shortcut_recording_can_be_disabled(monkeypatch, tmp_path, fake_pynput):
+    from snapstep.recorder import Recorder
+
+    cfg = Config()
+    cfg.privacy.privacy_mode = True
+    cfg.capture.capture_control_names = False
+    cfg.capture.record_shortcuts = False
+    recorder = Recorder(cfg, out_dir=tmp_path)
+    monkeypatch.setattr("snapstep.recorder.active_window_title", lambda: "Editor")
+
+    recorder._on_key_press(fake_pynput.keyboard.Key.ctrl_l)
+    recorder._on_key_press(fake_pynput.keyboard.alnum("s"))
+    recorder._flush_typing()
+
+    assert [step.action for step in recorder.agg.session.steps if step.action == "shortcut"] == []
+
+
+def test_long_pressing_a_combination_records_once(monkeypatch, tmp_path, fake_pynput):
+    from snapstep.recorder import Recorder
+
+    cfg = Config()
+    cfg.privacy.privacy_mode = True
+    cfg.capture.capture_control_names = False
+    recorder = Recorder(cfg, out_dir=tmp_path)
+    monkeypatch.setattr("snapstep.recorder.active_window_title", lambda: "Editor")
+
+    recorder._on_key_press(fake_pynput.keyboard.Key.ctrl_l)
+    recorder._on_key_press(fake_pynput.keyboard.alnum("s"))
+    recorder._on_key_press(fake_pynput.keyboard.alnum("s"))  # 系统重复
+    recorder._on_key_press(fake_pynput.keyboard.alnum("s"))
+    recorder._on_key_release(fake_pynput.keyboard.alnum("s"))
+    recorder._on_key_release(fake_pynput.keyboard.Key.ctrl_l)
+
+    assert [step.action for step in recorder.agg.session.steps] == ["shortcut"]
+
+
+def test_snapstep_own_hotkeys_are_never_recorded(monkeypatch, tmp_path, fake_pynput):
+    from snapstep.recorder import Recorder
+
+    cfg = Config()
+    cfg.privacy.privacy_mode = True
+    cfg.capture.capture_control_names = False
+    recorder = Recorder(cfg, out_dir=tmp_path)
+    monkeypatch.setattr("snapstep.recorder.active_window_title", lambda: "Editor")
+
+    for letter in ("s", "p", "n"):  # 录制 / 暂停 / 备注热键
+        for modifier in (fake_pynput.keyboard.Key.ctrl_l, fake_pynput.keyboard.Key.alt_l):
+            recorder._on_key_press(modifier)
+        recorder._on_key_press(fake_pynput.keyboard.alnum(letter))
+        recorder._on_key_release(fake_pynput.keyboard.alnum(letter))
+        recorder._on_key_release(fake_pynput.keyboard.Key.alt_l)
+        recorder._on_key_release(fake_pynput.keyboard.Key.ctrl_l)
+
+    assert recorder.agg.session.steps == []
+
+
+def test_recorder_adds_pause_note(monkeypatch, tmp_path, fake_pynput):
+    from snapstep.recorder import Recorder
+
+    cfg = Config()
+    cfg.privacy.privacy_mode = True
+    cfg.capture.capture_control_names = False
+    recorder = Recorder(cfg, out_dir=tmp_path)
+    monkeypatch.setattr("snapstep.recorder.active_window_title", lambda: "Editor")
+    recorder.pause()
+
+    step = recorder.add_note("这里稍后在发布页确认权限")
+
+    assert step is not None
+    assert step.action == "note"
+    assert step.title == "备注"
+    assert step.description == "这里稍后在发布页确认权限"
+
+
+@pytest.fixture
+def fake_pynput(monkeypatch):
+    keyboard = ModuleType("pynput.keyboard")
+    keys = SimpleNamespace(
+        left=object(), right=object(), middle=object(),
+        enter=object(), tab=object(), esc=object(), up=object(), down=object(),
+        delete=object(), home=object(), end=object(), page_up=object(),
+        page_down=object(), space=object(), shift=object(), ctrl=object(),
+        alt=object(), cmd=object(), shift_l=object(), ctrl_l=object(),
+        alt_l=object(), cmd_l=object(), shift_r=object(), ctrl_r=object(),
+        alt_r=object(), cmd_r=object(), backspace=object(),
+    )
+    keyboard.Key = keys
+    keyboard.Listener = object
+    keyboard.GlobalHotKeys = lambda _mapping: SimpleNamespace(start=lambda: None)
+    keyboard.alnum = lambda char: SimpleNamespace(char=char, name=None)
+    mouse = ModuleType("pynput.mouse")
+    mouse.Button = SimpleNamespace(left=keys.left, right=keys.right, middle=keys.middle)
+    mouse.Listener = object
+    mouse.Controller = lambda: SimpleNamespace(position=(100, 200))
+    pynput = ModuleType("pynput")
+    pynput.keyboard = keyboard
+    pynput.mouse = mouse
+    monkeypatch.setitem(sys.modules, "pynput", pynput)
+    monkeypatch.setitem(sys.modules, "pynput.keyboard", keyboard)
+    monkeypatch.setitem(sys.modules, "pynput.mouse", mouse)
+    return SimpleNamespace(keyboard=keyboard, mouse=mouse)
 
 
 def test_aggregator_typing_before_click_creates_step():
@@ -129,6 +351,43 @@ def test_aggregator_secret_switch_creates_new_run():
     runs = agg.session.steps[0].typed_runs
     assert [r.is_secret for r in runs] == [False, True, False]
     assert runs[1].text == "hunter2"
+
+
+def test_config_assigns_distinct_default_hotkeys():
+    from snapstep.config import Config
+
+    cfg = Config()
+    assert len({cfg.hotkey, cfg.pause_hotkey, cfg.note_hotkey}) == 3
+    assert validate_hotkey(cfg.hotkey)
+    assert validate_hotkey(cfg.pause_hotkey)
+    assert validate_hotkey(cfg.note_hotkey)
+
+
+def test_hotkey_mapping_for_global_listener():
+    from snapstep.hotkeys import hotkey_actions
+
+    cfg = Config()
+    config = type(cfg)(
+        hotkey="<ctrl>+<alt>+s",
+        pause_hotkey="<ctrl>+<alt>+p",
+        note_hotkey="<ctrl>+<alt>+n",
+    )
+    mapping = hotkey_actions(config)
+    assert mapping == {
+        "<ctrl>+<alt>+s": "toggle",
+        "<ctrl>+<alt>+p": "pause",
+        "<ctrl>+<alt>+n": "note",
+    }
+
+
+def test_hotkey_mapping_drops_duplicates():
+    from snapstep.hotkeys import hotkey_actions
+
+    cfg = Config()
+    cfg.pause_hotkey = cfg.hotkey  # 冲突：保留先注册的「开始/停止」
+    mapping = hotkey_actions(cfg)
+    assert mapping[cfg.hotkey] == "toggle"
+    assert "pause" not in mapping.values()
 
 
 # ---------- 热键校验 ----------
@@ -167,12 +426,14 @@ def test_hotkey_conflict_starts_pynput_fallback(monkeypatch):
     monkeypatch.setitem(sys.modules, "pynput", pynput)
 
     tray = SimpleNamespace(
-        _hotkey=None,
-        _hotkey_status="",
-        _try_register_hotkey=lambda: False,
-        _hotkey_fired=lambda: None,
-        config=SimpleNamespace(hotkey="<ctrl>+<alt>+q"),
+        config=Config(), _hotkey=None, _hotkey_extra=None, _hotkey_status=""
     )
+    tray._try_register_hotkey = lambda: False
+    tray._start_extra_hotkeys = lambda: False
+    tray._start_pynput_all = lambda: TrayApp._start_pynput_all(tray)
+    tray._hotkey_fired = lambda: None
+    tray._pause_hotkey_fired = lambda: None
+    tray._note_hotkey_fired = lambda: None
 
     assert TrayApp._start_hotkey(tray) is True
     assert starts == [True]
@@ -187,7 +448,7 @@ def test_windows_hotkey_registration_conflict_is_reported(monkeypatch):
             return 0
 
     monkeypatch.setattr("snapstep.ui.tray.sys.platform", "win32")
-    monkeypatch.setattr(ctypes, "windll", SimpleNamespace(user32=FakeUser32()))
+    monkeypatch.setattr(ctypes, "windll", SimpleNamespace(user32=FakeUser32()), raising=False)
     tray = SimpleNamespace(config=SimpleNamespace(hotkey="<ctrl>+<alt>+q"))
 
     assert TrayApp._try_register_hotkey(tray) is False

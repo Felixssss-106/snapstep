@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>SnapStep 界面预览 · 方向 A 工作台 · 主窗口</title>
+<link rel="stylesheet" href="assets/base.css">
+<link rel="stylesheet" href="assets/a.css">
+</head>
+<body class="dir-a" data-state="idle">
+<div class="artboard">
+  <div class="win app">
+    <header class="titlebar">
+      <span class="logo" data-logo="idle"></span>
+      <span class="t">SnapStep</span>
+      <span class="sp"></span>
+      <div class="caption"><span data-icon="win-min"></span><span data-icon="win-max"></span><span class="close" data-icon="win-close"></span></div>
+    </header>
+    <div class="app-body">
+      <nav class="rail">
+        <ul class="nav">
+          <li class="on"><i data-icon="home"></i>首页</li>
+          <li><i data-icon="book"></i>我的教程</li>
+          <li><i data-icon="sliders"></i>设置</li>
+        </ul>
+        <div class="rail-foot">
+          <a class="update-card" href="#">
+            <b>新版本 v0.2.3 可用</b>
+            <span>查看更新内容 <i data-icon="external"></i></span>
+          </a>
+          <div class="ver">v0.2.2 · <a href="#">检查更新</a></div>
+        </div>
+      </nav>
+      <main class="content">
+        <div class="page-head">
+          <h1>首页</h1>
+          <span class="chip ok idle-only"><span class="dot"></span>全局快捷键已启用</span>
+          <span class="chip rec rec-only"><span class="dot"></span>正在录制 · 后台运行</span>
+        </div>
+
+        <section class="hero idle-only">
+          <div class="hero-text">
+            <h2>把屏幕操作整理成图文教程</h2>
+            <p>按下快捷键开始，像平常一样操作。点击、拖动、滚轮和输入都会自动成为步骤；<br>停止后，一份带序号截图的教程就生成好了。</p>
+            <ul class="facts">
+              <li><i data-icon="camera"></i><div><b>自动截屏标注</b><span>点击处画高亮圈和序号</span></div></li>
+              <li><i data-icon="sparkles"></i><div><b>AI 文案</b><span>DeepSeek · 中文</span></div></li>
+              <li><i data-icon="export"></i><div><b>导出 HTML</b><span>单文件，内嵌截图</span></div></li>
+            </ul>
+          </div>
+          <button class="rec-btn" data-set="rec">
+            <span class="rec-ring"><span class="rec-core"></span></span>
+            <span class="rec-label">开始录制</span>
+            <span class="rec-keys"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">Alt</kbd><kbd class="kbd">S</kbd></span>
+          </button>
+        </section>
+
+        <section class="hero rec rec-only">
+          <div class="rec-live">
+            <div class="rec-status"><span class="rec-dot"></span>正在录制</div>
+            <div class="rec-timer">02:14</div>
+            <div class="rec-count">已捕获 <b>7</b> 步</div>
+            <div class="rec-actions">
+              <button class="btn ghost sm"><i data-icon="pause"></i>暂停</button>
+              <button class="btn ghost sm"><i data-icon="note"></i>添加备注</button>
+              <button class="btn danger sm"><i data-icon="stop"></i>停止录制</button>
+            </div>
+          </div>
+          <ol class="rec-feed">
+            <li><span class="num">7</span><b>点击「发布」</b><span class="sub">发布新文章 - 后台管理</span><span class="time">刚刚</span></li>
+            <li><span class="num">6</span><b>在「正文」中输入</b><span class="sub">发布新文章 - 后台管理</span><span class="time">00:58</span></li>
+            <li><span class="num">5</span><b>选择「分类：帮助中心」</b><span class="sub">发布新文章 - 后台管理</span><span class="time">00:41</span></li>
+            <li class="rec-tip"><i data-icon="info"></i>窗口可以最小化，录制在后台继续</li>
+          </ol>
+        </section>
+
+        <div class="sec-head">
+          <h3>最近的教程</h3>
+          <div class="sec-links"><a href="#">打开会话文件夹</a><a href="#">查看全部</a></div>
+        </div>
+        <section class="list">
+          <a class="row" href="#">
+            <div class="thumb shot" data-fs="confirm" data-n="3"></div>
+            <div class="row-main"><b>发布新文章</b><span>3 步 · 今天 10:24 · 后台管理</span></div>
+            <div class="row-fmt"><span>HTML</span><span>MD</span><span>DOCX</span></div>
+            <div class="row-act"><span class="btn text sm">打开</span><span class="btn text sm">整理</span><i data-icon="more"></i></div>
+          </a>
+          <a class="row" href="#">
+            <div class="thumb shot" data-fs="table" data-n="5"></div>
+            <div class="row-main"><b>配置导出目录</b><span>5 步 · 昨天 18:02 · 设置</span></div>
+            <div class="row-fmt"><span>HTML</span></div>
+            <div class="row-act"><span class="btn text sm">打开</span><span class="btn text sm">整理</span><i data-icon="more"></i></div>
+          </a>
+          <a class="row" href="#">
+            <div class="thumb shot" data-fs="title" data-n="1"></div>
+            <div class="row-main"><b>安装 Python 环境</b><span>12 步 · 12月10日 · 终端</span></div>
+            <div class="row-fmt"><span>MD</span><span>DOCX</span></div>
+            <div class="row-act"><span class="btn text sm">打开</span><span class="btn text sm">整理</span><i data-icon="more"></i></div>
+          </a>
+          <a class="row" href="#">
+            <div class="thumb shot" data-fs="publish" data-n="8"></div>
+            <div class="row-main"><b>填写报销单</b><span>8 步 · 12月8日 · 财务系统</span></div>
+            <div class="row-fmt"><span>HTML</span><span>MD</span></div>
+            <div class="row-act"><span class="btn text sm">打开</span><span class="btn text sm">整理</span><i data-icon="more"></i></div>
+          </a>
+          <div class="list-foot">会话保存在本机 ~/.snapstep/sessions · 截图、文案、导出全程不上传</div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <div class="state-switch">预览状态：<button data-set="idle" class="on">待机</button><button data-set="rec">录制中</button></div>
+</div>
+<script src="assets/preview.js"></script>
+</body>
+</html>

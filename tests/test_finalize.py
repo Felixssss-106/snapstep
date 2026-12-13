@@ -55,6 +55,7 @@ def test_finalize_selects_settled_when_immediate_is_stale(tmp_path):
     ]
     rec.finalize_session()
     assert rec.agg.session.steps[1].screenshot == settled
+    assert not (tmp_path / imm).exists()  # 未选用的候选帧应被清理
 
 
 def test_finalize_renumbers_after_filter(tmp_path):

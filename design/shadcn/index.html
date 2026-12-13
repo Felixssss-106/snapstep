@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>SnapStep × shadcn/ui 界面预览</title>
+<style>
+  :root{--bg:#101216;--side:#16191F;--line:#262B34;--ink:#E8EBF0;--ink-2:#B9C0CC;--muted:#7F8898;--rec:#F53F3F;
+    --font:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif}
+  *,*::before,*::after{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{font-family:var(--font);font-size:14px;line-height:1.6;color:var(--ink);background:var(--bg);display:grid;grid-template-columns:280px 1fr;overflow:hidden}
+  h1,h2,h3,p,ul{margin:0;padding:0}
+  ul{list-style:none}
+  a{color:inherit;text-decoration:none}
+  button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+  .side{background:var(--side);border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;overflow-y:auto}
+  .brand{display:flex;gap:12px;align-items:center;padding:0 8px 16px}
+  .brand svg{width:38px;height:38px;border-radius:9px;flex:none}
+  .brand b{display:block;font-size:16px}
+  .brand span{font-size:12px;color:var(--muted)}
+  .seg{display:flex;gap:4px;padding:3px;margin:0 8px 14px;border-radius:10px;background:#1E222A}
+  .seg button{flex:1;height:28px;border-radius:7px;font-size:13px;color:var(--muted)}
+  .seg button.on{background:#2B303A;color:#fff}
+  .group{margin-bottom:14px}
+  .group-head{padding:6px 8px;font-size:12px;color:var(--muted);letter-spacing:.04em}
+  .group a{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:8px;color:var(--ink-2);font-size:13.5px}
+  .group a i{width:6px;height:6px;border-radius:50%;background:var(--line);flex:none}
+  .group a:hover{background:rgba(255,255,255,.05)}
+  .group a.on{background:rgba(255,255,255,.09);color:#fff}
+  .group a.on i{background:var(--rec)}
+  .legend{margin-top:auto;border-top:1px solid var(--line);padding:14px 8px 0;font-size:12px;color:var(--muted);line-height:1.7}
+  .legend b{color:var(--ink-2);font-weight:600}
+  .legend p + p{margin-top:6px}
+  main{display:grid;grid-template-rows:auto 1fr auto;min-width:0;min-height:0}
+  .bar{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding:18px 24px 14px}
+  .bar h1{font-size:19px;font-weight:600}
+  .bar p{font-size:13px;color:var(--muted);margin-top:2px;max-width:760px}
+  .links{display:flex;gap:8px;flex:none}
+  .links a{height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line);display:inline-flex;align-items:center;font-size:13px;color:var(--ink-2)}
+  .links a:hover{border-color:#3A4250;color:#fff}
+  .stage{position:relative;overflow:hidden;margin:0 24px;border-radius:12px;background:#0B0D10;box-shadow:inset 0 0 0 1px var(--line)}
+  .canvas{position:absolute;left:0;top:0;width:1280px;height:800px;transform-origin:0 0}
+  iframe{width:1280px;height:800px;border:0;display:block;background:#000}
+  .notes{padding:14px 24px 18px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-height:230px;overflow-y:auto}
+  .note{background:var(--side);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .note h3{font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.06em;margin-bottom:6px}
+  .note li{font-size:13px;color:var(--ink-2);line-height:1.65;padding-left:12px;position:relative}
+  .note li::before{content:"";position:absolute;left:0;top:10px;width:4px;height:4px;border-radius:50%;background:var(--muted)}
+  .note li + li{margin-top:4px}
+</style>
+</head>
+<body>
+<aside class="side">
+  <div class="brand">
+    <svg viewBox="0 0 256 256"><rect width="256" height="256" rx="56" fill="#2F6FED"/><g fill="#fff"><rect x="64" y="158" width="44" height="18" rx="8"/><rect x="72" y="130" width="52" height="18" rx="8"/><rect x="80" y="102" width="60" height="18" rx="8"/></g><circle cx="192" cy="74" r="17" fill="#fff"/></svg>
+    <div><b>SnapStep × shadcn/ui</b><span>Nova 预设 · 6 个画面</span></div>
+  </div>
+  <div class="seg" id="seg"><button data-theme="light" class="on">浅色</button><button data-theme="dark">深色</button></div>
+  <nav id="nav"></nav>
+  <div class="legend">
+    <p><b>风格来源</b>　shadcn/ui 当前默认预设 Nova：中性灰阶、32px 控件、细线为主。数值取自仓库的 themes.ts 与 style-nova.css。</p>
+    <p><b>图标</b>　Lucide（ISC），路径取自 lucide-icons/lucide。</p>
+    <p><b>字体</b>　Nova 预设用 Geist，本机未安装，预览回退到 Segoe UI / 微软雅黑。</p>
+    <p><b>说明</b>　这条流程没有主窗口，现状就是纯托盘应用；「最近的教程」列表、整理界面预先生成文案都是设想。交接文档见仓库里的 design/HANDOFF.md。</p>
+  </div>
+</aside>
+<main>
+  <header class="bar">
+    <div><h1 id="title"></h1><p id="desc"></p></div>
+    <div class="links"><a id="open" target="_blank" rel="noopener">独立页面</a><a id="png" target="_blank" rel="noopener">查看 PNG</a></div>
+  </header>
+  <div class="stage" id="stage"><div class="canvas" id="canvas"><iframe id="frame" title="界面预览"></iframe></div></div>
+  <section class="notes" id="notes"></section>
+</main>
+<script>
+var GROUPS = [
+  { name: "B + C 融合流程", ids: ["bc-desktop", "bc-idle", "bc-done", "bc-doc", "bc-settings", "bc-settings-ai"] }
+];
+var SCREENS = {
+  "bc-desktop": { name: "录制中", page: "bc-desktop.html", png: "bc-desktop", pngDark: "bc-desktop-theme-dark",
+    desc: "融合流程的第一屏：桌面上只有一个小胶囊，录制的事都交给托盘。",
+    notes: [["减法", ["不做主窗口：桌面上不常驻任何窗口，只在录制时出现胶囊。", "胶囊压到最小：圆点、计时、步数、三个图标按钮。", "托盘菜单顶部一行说明当前状态，录制项才显示快捷键。"]],
+            ["与代码一致", ["托盘 9 项全部保留、顺序不变；只有录制中才启用「暂停录制」「添加备注…」。", "胶囊是新增：现状是点击穿透的纯文字标签（tray.py 的 Overlay）。", "菜单项右侧的快捷键提示是新增，现状菜单项不带快捷键文字。"]],
+            ["shadcn 对应", ["Dropdown Menu（rounded-lg、shadow-md + 细环、条目高 28px）、Popover。", "危险操作用 destructive 的浅红底 + 红字，不用实心红。"]],
+            ["Qt 落地", ["FramelessWindowHint + WA_TranslucentBackground 自绘胶囊；改成可交互后要支持拖动。", "菜单头部用 QWidgetAction。"]]] },
+  "bc-idle": { name: "待机 · 最近的教程", page: "bc-desktop.html?state=idle", png: "bc-desktop-state-idle", pngDark: "bc-desktop-theme-dark-state-idle",
+    desc: "待机时桌面上什么都没有；托盘菜单里「最近的教程」展开成子菜单。",
+    notes: [["减法", ["不录制时桌面零残留，菜单只留常用项。", "9 个托盘项一个不少：「打开会话文件夹」「导出上次会话」收进子菜单，菜单更短。"]],
+            ["设想", ["「最近的教程」列表是新增：现状只有 _find_last_session() 找最后一个会话。", "需要后端提供最近会话列表：标题、步数、时间、首张截图。"]],
+            ["shadcn 对应", ["Dropdown Menu 的 label / separator / shortcut / 子菜单（ChevronRight）。", "子菜单条目高 40px，左边是 44px 缩略图。"]],
+            ["Qt 落地", ["QMenu + addMenu() 做子菜单；缩略图用 QWidgetAction + QLabel。"]]] },
+  "bc-done": { name: "导出完成", page: "bc-desktop.html?state=done", png: "bc-desktop-state-done", pngDark: "bc-desktop-theme-dark-state-done",
+    desc: "导出完成用右下角通知收尾，不弹窗挡路，胶囊和菜单都已收起。",
+    notes: [["减法", ["从模态弹窗改成 toast，只留「打开文件夹」一个动作。", "其他格式不在这里堆按钮，指向设置或命令行。"]],
+            ["与代码一致", ["现状用 QSystemTrayIcon.showMessage 系统气泡；toast 是新增的自绘通知。", "内容来自 generate_and_export() 返回的 (used, paths)：文案来源 + 导出文件列表。"]],
+            ["shadcn 对应", ["Sonner toast：popover 底色、1px 边线，圆角跟随 --radius（10px）。宽度 356px 取自 Sonner 的默认值，仓库文件里没有写，未核实。"]],
+            ["Qt 落地", ["无边框置顶 QWidget，几秒后自动淡出；不用系统托盘气泡。"]]] },
+  "bc-doc": { name: "文档式整理", page: "bc-doc.html", png: "bc-doc", pngDark: "bc-doc-theme-dark",
+    desc: "停止录制后进入整理：左边胶片条选步骤，右边直接在文档里改文字和打码。",
+    notes: [["减法", ["两栏：胶片条 + 文档页，没有右侧属性栏，文字就在文档里改。", "排序 / 删除只出现在选中步骤的标题行，胶片条底部不放按钮。", "打码工具条浮在截图右上角，省下一行高度。"]],
+            ["与代码一致", ["按钮与 session_editor.py 一致：上移 / 下移 / 删除步骤，替换截图… / 补拍截图 / 打码模式（高斯模糊、纯色遮挡）/ 打码选区 / 撤销截图修改，完成并导出 / 跳过整理。", "三个输入框不变：步骤标题 / 控件名称 / 步骤说明。", "导出格式不在这里选，仍在设置里改默认格式。"]],
+            ["设想", ["整理时已显示可编辑的 AI 文案；现状文案在整理窗口关闭后才由 apply_copy 生成。", "胶片条第二行（输入文字 / 点击下拉框）要由 step.action 和 typed_runs 派生，现状列表只有「步骤 N · 标题」。", "文档页的标题、导语、日期与版本行是新增，现状整理窗口没有。"]],
+            ["未画的状态", ["隐私模式（allow_capture=False）下截图相关按钮应禁用，现状已有，设计未画。", "「还没有可导出的会话」的提示现状已有，设计未画。"]],
+            ["Qt 落地", ["文档区用 QScrollArea + 自绘步骤块；框选沿用 QRubberBand；图标按钮用 QToolButton + SVG。"]]] },
+  "bc-settings": { name: "设置 · 录制", page: "bc-settings.html", png: "bc-settings", pngDark: "bc-settings-theme-dark",
+    desc: "设置不开窗口，直接以对话框开在桌面上，按页签分组。",
+    notes: [["减法", ["没有主窗口之后，设置从托盘直接开成对话框。", "18 项设置一屏看完（录制 7、AI 7、导出 4），每项一句说明，控件靠右。"]],
+            ["与代码一致", ["现状是 QGroupBox + QFormLayout，没有页签；页签是新增。", "「关于」页签是新增：settings.py 里只有录制 / AI 文案 / 导出和保存 / 取消。", "录制中不能改设置，现状已有提示。", "export.team、export.template、capture.image_format 现状没有设置入口，设计也没有加。"]],
+            ["shadcn 对应", ["Dialog（p-4，页脚 muted/50）、Tabs、Switch（32 × 18.4）、Input。", "Nova 的对话框默认宽 384px，这里放宽到 560px 才放得下设置行。"]],
+            ["Qt 落地", ["QDialog + QTabWidget；Switch 需自绘，QSS 做不出滑块圆角。"]]] },
+  "bc-settings-ai": { name: "设置 · AI 文案", page: "bc-settings.html?tab=ai", png: "bc-settings-tab-ai", pngDark: "bc-settings-theme-dark-tab-ai",
+    desc: "顶部先给结论：已配置就用 AI，失败自动退回本地模板。",
+    notes: [["减法", ["预设 / 协议 / 语言都收成下拉，不占整行。", "隐私说明只留一句。"]],
+            ["与代码一致", ["7 项 AI 设置与 settings.py 一致：预设、协议、Base URL、模型、API Key、文案语言、AI 视觉读截图。", "预设来自 config.API_PRESETS：GLM 智谱 / DeepSeek / OpenAI / 自定义。", "顶部结论对应 Config.ai_enabled()：base_url、api_key、model 三项齐全才算已配置。"]],
+            ["shadcn 对应", ["Alert、Select、Input Group（API Key + 眼睛按钮）。"]],
+            ["Qt 落地", ["API Key 沿用 QLineEdit.Password；下拉用 QComboBox 换皮。"]]] }
+};
+
+var query = new URLSearchParams(location.search);
+var theme = query.get("theme") === "dark" ? "dark" : "light";
+var current = location.hash.slice(1) || "bc-desktop";
+var frame = document.getElementById("frame");
+var nav = document.getElementById("nav");
+GROUPS.forEach(function (g) {
+  var box = document.createElement("div");
+  box.className = "group";
+  box.innerHTML = '<div class="group-head">' + g.name + "</div>";
+  g.ids.forEach(function (id) {
+    var a = document.createElement("a");
+    a.href = "#" + id;
+    a.dataset.id = id;
+    a.innerHTML = "<i></i>" + SCREENS[id].name;
+    box.appendChild(a);
+  });
+  nav.appendChild(box);
+});
+
+function withTheme(page) {
+  if (theme !== "dark") return page;
+  return page + (page.indexOf("?") >= 0 ? "&" : "?") + "theme=dark";
+}
+function render() {
+  var s = SCREENS[current] || SCREENS["bc-desktop"];
+  var src = withTheme(s.page);
+  if (frame.getAttribute("src") !== src) frame.setAttribute("src", src);
+  document.getElementById("title").textContent = s.name;
+  document.getElementById("desc").textContent = s.desc;
+  document.getElementById("open").href = src;
+  document.getElementById("png").href = "shots/" + (theme === "dark" ? (s.pngDark || s.png + "-theme-dark") : s.png) + ".png";
+  document.querySelectorAll(".group a").forEach(function (a) { a.classList.toggle("on", a.dataset.id === current); });
+  document.querySelectorAll("#seg button").forEach(function (b) { b.classList.toggle("on", b.dataset.theme === theme); });
+  var notes = document.getElementById("notes");
+  notes.innerHTML = "";
+  s.notes.forEach(function (n) {
+    var box = document.createElement("div");
+    box.className = "note";
+    box.innerHTML = "<h3>" + n[0] + "</h3><ul>" + n[1].map(function (t) { return "<li>" + t + "</li>"; }).join("") + "</ul>";
+    notes.appendChild(box);
+  });
+  document.title = "SnapStep × shadcn/ui · " + s.name;
+}
+function fit() {
+  var st = document.getElementById("stage").getBoundingClientRect();
+  var k = Math.min((st.width - 24) / 1280, (st.height - 24) / 800);
+  var c = document.getElementById("canvas");
+  c.style.transform = "scale(" + k + ")";
+  c.style.left = Math.max(12, (st.width - 1280 * k) / 2) + "px";
+  c.style.top = Math.max(12, (st.height - 800 * k) / 2) + "px";
+}
+window.addEventListener("hashchange", function () { current = location.hash.slice(1) || "bc-desktop"; render(); });
+window.addEventListener("resize", fit);
+document.querySelectorAll("#seg button").forEach(function (b) {
+  b.addEventListener("click", function () { theme = b.dataset.theme; render(); });
+});
+render();
+fit();
+</script>
+</body>
+</html>

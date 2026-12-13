@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import re
 import sys
 import threading
 import time
@@ -16,6 +17,7 @@ from .models import Session, Step, TypedRun
 
 # 键入停顿超过该秒数后，把已输入内容结算为一个 TypedRun
 TYPING_FLUSH_SECONDS = 1.5
+_FUNCTION_KEY_PATTERN = re.compile(r"f(?:[1-9]|1[0-9]|2[0-4])")
 
 
 def active_window_title() -> str:
@@ -104,9 +106,15 @@ class Recorder:
     def __init__(self, config: Config, out_dir: Path | None = None) -> None:
         self.config = config
         self.agg = EventAggregator()
-        self.session_dir = out_dir or (
-            sessions_dir() / datetime.now().strftime("%Y%m%d-%H%M%S")
-        )
+        if out_dir is not None:
+            self.session_dir = out_dir
+        else:
+            stem = datetime.now().strftime("%Y%m%d-%H%M%S")
+            self.session_dir = sessions_dir() / stem
+            counter = 2
+            while self.session_dir.exists():
+                self.session_dir = sessions_dir() / f"{stem}-{counter}"
+                counter += 1
         self.on_step_captured = None  # 可选回调：step -> None（GUI/CLI 提示用）
 
         self._keyboard_listener = None
@@ -115,6 +123,7 @@ class Recorder:
         self._secret_len = 0  # 当前密码缓冲字符数
         self._run_is_secret = False  # 当前键入段是否始于密码框
         self._modifiers: set[str] = set()
+        self._held_nonmod_keys: set[tuple[str, str]] = set()
         self._pressed_mouse_buttons: dict[object, tuple[int, int]] = {}
         self._scroll_step: Step | None = None
         self._scroll_last_at = 0.0
@@ -122,6 +131,7 @@ class Recorder:
         self._lock = threading.Lock()
         self._capture_lock = threading.Lock()
         self._stopped = threading.Event()
+        self._paused = threading.Event()
         self._capture_threads: list[threading.Thread] = []
 
     # ---------- 生命周期 ----------
@@ -130,12 +140,25 @@ class Recorder:
         from pynput import keyboard, mouse
 
         self.session_dir.mkdir(parents=True, exist_ok=True)
-        self._keyboard_listener = keyboard.Listener(
-            on_press=self._on_key_press, on_release=self._on_key_release
-        )
-        self._mouse_listener = mouse.Listener(on_click=self._on_click, on_scroll=self._on_scroll)
-        self._keyboard_listener.start()
-        self._mouse_listener.start()
+        try:
+            self._keyboard_listener = keyboard.Listener(
+                on_press=self._on_key_press, on_release=self._on_key_release
+            )
+            self._mouse_listener = mouse.Listener(
+                on_click=self._on_click, on_scroll=self._on_scroll
+            )
+            self._keyboard_listener.start()
+            self._mouse_listener.start()
+        except Exception:
+            for listener in (self._keyboard_listener, self._mouse_listener):
+                if listener is not None:
+                    try:
+                        listener.stop()
+                    except Exception:
+                        pass
+            self._keyboard_listener = None
+            self._mouse_listener = None
+            raise
 
     def stop_and_save(self) -> tuple[Session, Path]:
         if not self._stopped.is_set():
@@ -156,12 +179,55 @@ class Recorder:
             self.agg.session.save(self.session_dir)
         return self.agg.session, self.session_dir
 
+    @property
+    def paused(self) -> bool:
+        return self._paused.is_set()
+
+    def pause(self) -> None:
+        if self._stopped.is_set() or self._paused.is_set():
+            return
+        self._paused.set()
+        self._flush_typing()
+        self._pressed_mouse_buttons.clear()
+        self._modifiers.clear()
+        self._held_nonmod_keys.clear()
+        self._scroll_step = None
+
+    def resume(self) -> None:
+        if not self._stopped.is_set():
+            self._paused.clear()
+
+    def add_note(self, text: str) -> Step | None:
+        """在当前步骤序列中插入一条手动备注，暂停时也可使用。"""
+        note = text.strip()
+        if not note or self._stopped.is_set():
+            return None
+        self._flush_typing()
+        from pynput.mouse import Controller
+
+        x, y = Controller().position
+        step = self.agg.begin_step(
+            click_x=x,
+            click_y=y,
+            monitor={},
+            window_title=active_window_title(),
+            action="note",
+        )
+        step.title = "备注"
+        step.description = note
+        if self.on_step_captured:
+            try:
+                self.on_step_captured(step)
+            except Exception:
+                pass
+        return step
+
     # ---------- 鼠标 ----------
 
     def _on_click(self, x: int, y: int, button, pressed: bool) -> None:
         from pynput import mouse
 
-        if self._stopped.is_set():
+        if self._stopped.is_set() or self._paused.is_set():
             return
         self._scroll_step = None
         button_names = {
@@ -192,27 +258,32 @@ class Recorder:
             step.drag_end_x = end_x
             step.drag_end_y = end_y
         capture_x, capture_y = (end_x, end_y) if dragged else (start_x, start_y)
-        self._capture_step(step, capture_x, capture_y)
+        self._capture_step(step, capture_x, capture_y, focused_control=False)
 
-    def _capture_step(self, step: Step, x: int, y: int) -> None:
+    def _capture_step(self, step: Step, x: int, y: int, *, focused_control: bool) -> None:
         if self.on_step_captured:
             try:
                 self.on_step_captured(step)
             except Exception:
                 pass
-        if self.config.privacy.privacy_mode:
+        if self.config.privacy.privacy_mode and not self.config.capture.capture_control_names:
             return
         with self._capture_lock:
             if self._stopped.is_set():
                 return
+            self._capture_threads = [
+                thread for thread in self._capture_threads if thread.is_alive()
+            ]
             thread = threading.Thread(
-                target=self._capture_candidates, args=(step, x, y), daemon=True
+                target=self._capture_candidates,
+                args=(step, x, y, focused_control),
+                daemon=True,
             )
             self._capture_threads.append(thread)
             thread.start()
 
     def _on_scroll(self, x: int, y: int, dx: int, dy: int) -> None:
-        if self._stopped.is_set():
+        if self._stopped.is_set() or self._paused.is_set():
             return
         if dy:
             direction = "scroll_down" if dy < 0 else "scroll_up"
@@ -233,13 +304,23 @@ class Recorder:
         )
         self._scroll_step = step
         self._scroll_last_at = now
-        self._capture_step(step, x, y)
+        self._capture_step(step, x, y, focused_control=False)
 
-    def _capture_candidates(self, step: Step, x: int, y: int) -> None:
+    def _capture_candidates(
+        self, step: Step, x: int, y: int, focused_control: bool
+    ) -> None:
         """为一步截取两帧候选：立即帧 + 稳定帧（最终选用哪帧在 finalize 时决定）。"""
         from .capture import ScreenCapture, save_screenshot, settle_grab
 
         try:
+            if self.config.capture.capture_control_names:
+                from .privacy import control_info_at_point, focused_control_info
+
+                info = focused_control_info() if focused_control else control_info_at_point(x, y)
+                step.control_name = info.name
+                step.control_type = info.control_type
+            if self.config.privacy.privacy_mode:
+                return
             capture = ScreenCapture()
             time.sleep(0.06)  # 让点击的按压反馈先画出来
             img, monitor = capture.capture_point(x, y)
@@ -275,35 +356,50 @@ class Recorder:
     def _on_key_press(self, key) -> None:
         from pynput import keyboard
 
+        if self._stopped.is_set() or self._paused.is_set():
+            return
         self._scroll_step = None
         name = self._modifier_name(key)
         if name:
             self._modifiers.add(name)
             return
-        action_keys = {
-            keyboard.Key.enter: "press_enter",
-            keyboard.Key.tab: "press_tab",
-            keyboard.Key.esc: "press_escape",
-            keyboard.Key.up: "press_up",
-            keyboard.Key.down: "press_down",
-            keyboard.Key.left: "press_left",
-            keyboard.Key.right: "press_right",
-        }
-        if key in action_keys:
-            self._flush_typing()
-            if not self._stopped.is_set():
-                from pynput.mouse import Controller
+        key_token = self._key_token(key)
+        if key_token in self._held_nonmod_keys:
+            return  # 按住产生的系统重复键不重复记步骤
+        self._held_nonmod_keys.add(key_token)
 
-                position = Controller().position
-                x, y = position
-                step = self.agg.begin_step(
-                    click_x=x,
-                    click_y=y,
-                    monitor={},
-                    window_title=active_window_title(),
-                    action=action_keys[key],
-                )
-                self._capture_step(step, x, y)
+        key_action = self._key_action(key)
+        key_label = self._key_label(key)
+        shortcut_modifiers = [
+            label
+            for token, label in (
+                ("ctrl", "Ctrl"),
+                ("alt", "Alt"),
+                ("shift", "Shift"),
+                ("win", "Win"),
+            )
+            if token in self._modifiers
+        ]
+        has_shortcut_modifier = bool({"ctrl", "alt", "win"} & self._modifiers)
+        shift_action_key = key_action is not None and "shift" in self._modifiers
+        if (
+            key_label
+            and (has_shortcut_modifier or shift_action_key)
+            and self.config.capture.record_shortcuts
+        ):
+            shortcut = "+".join([*shortcut_modifiers, key_label])
+            if self._is_recording_hotkey(shortcut):
+                return
+            self._flush_typing()
+            self._begin_keyboard_step("shortcut", shortcut)
+            return
+        if key_action is not None:
+            self._flush_typing()
+            self._begin_keyboard_step(key_action, key_label)
+            return
+        if key_label and key_label.startswith("F"):
+            self._flush_typing()
+            self._begin_keyboard_step("press_key", key_label)
             return
         if key == keyboard.Key.backspace:
             with self._lock:
@@ -318,13 +414,18 @@ class Recorder:
         if {"ctrl", "alt"} & self._modifiers:
             return  # 快捷键（Ctrl+C 等）不当作输入内容
         with self._lock:
-            if not self._typing and not self._run_is_secret and self._secret_len == 0:
-                # 键入段起点：判断是否密码框
-                from .privacy import focused_control_is_password
+            starts_new_run = (
+                not self._typing and not self._run_is_secret and self._secret_len == 0
+            )
+        password_focus = False
+        if starts_new_run and self.config.privacy.mask_passwords:
+            # UI Automation 可能跨进程等待，不能在持有输入缓冲锁时调用。
+            from .privacy import focused_control_is_password
 
-                self._run_is_secret = (
-                    self.config.privacy.mask_passwords and focused_control_is_password()
-                )
+            password_focus = focused_control_is_password()
+        with self._lock:
+            if starts_new_run and not self._typing and self._secret_len == 0:
+                self._run_is_secret = password_focus
             if self._run_is_secret:
                 self._secret_len += 1
             else:
@@ -332,9 +433,127 @@ class Recorder:
         self._arm_flush_timer()
 
     def _on_key_release(self, key) -> None:
+        self._held_nonmod_keys.discard(self._key_token(key))
         name = self._modifier_name(key)
         if name:
             self._modifiers.discard(name)
+
+    def _begin_keyboard_step(self, action: str, shortcut: str | None) -> None:
+        if self._stopped.is_set() or self._paused.is_set():
+            return
+        from pynput.mouse import Controller
+
+        x, y = Controller().position
+        step = self.agg.begin_step(
+            click_x=x,
+            click_y=y,
+            monitor={},
+            window_title=active_window_title(),
+            action=action,
+        )
+        step.shortcut = shortcut
+        self._capture_step(step, x, y, focused_control=True)
+
+    @staticmethod
+    def _key_label(key) -> str | None:
+        from pynput import keyboard
+
+        labels = (
+            (keyboard.Key.enter, "Enter"),
+            (keyboard.Key.tab, "Tab"),
+            (keyboard.Key.esc, "Esc"),
+            (keyboard.Key.up, "Up"),
+            (keyboard.Key.down, "Down"),
+            (keyboard.Key.left, "Left"),
+            (keyboard.Key.right, "Right"),
+            (keyboard.Key.delete, "Delete"),
+            (keyboard.Key.home, "Home"),
+            (keyboard.Key.end, "End"),
+            (keyboard.Key.page_up, "PageUp"),
+            (keyboard.Key.page_down, "PageDown"),
+            (keyboard.Key.space, "Space"),
+        )
+        for candidate, label in labels:
+            if key == candidate:
+                return label
+        char = getattr(key, "char", None)
+        if char:
+            return char.upper()
+        key_name = getattr(key, "name", None)
+        if isinstance(key_name, str):
+            if _FUNCTION_KEY_PATTERN.fullmatch(key_name):
+                return key_name.upper()
+        return None
+
+    @staticmethod
+    def _key_action(key) -> str | None:
+        from pynput import keyboard
+
+        actions = (
+            (keyboard.Key.enter, "press_enter"),
+            (keyboard.Key.tab, "press_tab"),
+            (keyboard.Key.esc, "press_escape"),
+            (keyboard.Key.up, "press_up"),
+            (keyboard.Key.down, "press_down"),
+            (keyboard.Key.left, "press_left"),
+            (keyboard.Key.right, "press_right"),
+            (keyboard.Key.delete, "press_delete"),
+            (keyboard.Key.home, "press_home"),
+            (keyboard.Key.end, "press_end"),
+            (keyboard.Key.page_up, "press_page_up"),
+            (keyboard.Key.page_down, "press_page_down"),
+        )
+        for candidate, action in actions:
+            if key == candidate:
+                return action
+        return None
+
+    @staticmethod
+    def _key_token(key) -> tuple[str, str]:
+        char = getattr(key, "char", None)
+        if char:
+            return ("char", str(char))
+        key_name = getattr(key, "name", None)
+        if isinstance(key_name, str):
+            return ("key", key_name)
+        return ("object", repr(key))
+
+    def _is_recording_hotkey(self, shortcut: str) -> bool:
+        """SnapStep 自己的热键（开始/停止、暂停、备注）不写入步骤。"""
+        targets = (
+            self.config.hotkey,
+            getattr(self.config, "pause_hotkey", ""),
+            getattr(self.config, "note_hotkey", ""),
+        )
+        return any(
+            self._hotkey_matches(spec, shortcut) for spec in targets if spec
+        )
+
+    def _hotkey_matches(self, spec: str, shortcut: str) -> bool:
+        parts = spec.split("+")
+        *mods, key = parts
+        labels = {
+            "ctrl": "Ctrl",
+            "ctrl_l": "Ctrl",
+            "ctrl_r": "Ctrl",
+            "alt": "Alt",
+            "alt_l": "Alt",
+            "alt_r": "Alt",
+            "shift": "Shift",
+            "shift_l": "Shift",
+            "shift_r": "Shift",
+            "cmd": "Win",
+            "cmd_l": "Win",
+            "cmd_r": "Win",
+        }
+        converted_mods = [labels.get(part.strip("<>").lower(), "") for part in mods]
+        converted_key = key.strip("<>")
+        if len(converted_key) == 1:
+            converted_key = converted_key.upper()
+        else:
+            converted_key = converted_key.upper()
+        expected = "+".join([item for item in converted_mods if item] + [converted_key])
+        return expected.casefold() == shortcut.casefold()
 
     @staticmethod
     def _modifier_name(key) -> str | None:
@@ -344,6 +563,10 @@ class Recorder:
             return "ctrl"
         if key in (keyboard.Key.alt_l, keyboard.Key.alt_r, keyboard.Key.alt):
             return "alt"
+        if key in (keyboard.Key.shift_l, keyboard.Key.shift_r, keyboard.Key.shift):
+            return "shift"
+        if key in (keyboard.Key.cmd_l, keyboard.Key.cmd_r, keyboard.Key.cmd):
+            return "win"
         return None
 
     # ---------- 键入段结算 ----------
@@ -392,11 +615,13 @@ class Recorder:
 
         session = self.agg.session
         kept: list[Step] = []
+        removed: list[Step] = []
         prev_image: str | None = None
         for step in session.steps:
             step.screenshot = self._select_frame(step, prev_image)
             if kept and self._is_idle_click(step, kept[-1]):
                 log_info(f"step {step.index}: dropped as idle click")
+                removed.append(step)
                 continue
             kept.append(step)
             if step.screenshot:
@@ -404,7 +629,22 @@ class Recorder:
         for i, step in enumerate(kept, 1):
             step.index = i
         session.steps = kept
+        self._cleanup_candidate_files(kept, removed)
         return session
+
+    def _cleanup_candidate_files(self, kept: list[Step], removed: list[Step]) -> None:
+        """删除未选用的候选截图；保留最终 screenshot，避免会话目录无限膨胀。"""
+        retained = {step.screenshot for step in kept if step.screenshot}
+        all_steps = [*kept, *removed]
+        for step in all_steps:
+            for relative_path in (step.cand_immediate, step.cand_settled):
+                if not relative_path or relative_path in retained:
+                    continue
+                path = self.session_dir / relative_path
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError as exc:
+                    log_error(f"candidate cleanup failed for {path}: {exc}")
 
     def _select_frame(self, step: Step, prev_image: str | None) -> str | None:
         a, b = step.cand_immediate, step.cand_settled

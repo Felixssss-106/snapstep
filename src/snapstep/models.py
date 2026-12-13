@@ -8,14 +8,20 @@
 from __future__ import annotations
 
 import json
+import tempfile
 import uuid
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
 from pathlib import Path
 
 
 def _now() -> str:
     return datetime.now().isoformat(timespec="seconds")
+
+
+def _optional_str(value: object) -> str:
+    """缺省或类型不符的可选字符串字段一律回退为空串（session.json 不可信）。"""
+    return value if isinstance(value, str) else ""
 
 
 @dataclass
@@ -34,6 +40,11 @@ class Step:
     created_at: str = ""
     window_title: str = ""
     action: str = "click"
+    # 键盘组合键的人类可读形式，例如 "Ctrl+S"
+    shortcut: str | None = None
+    # Windows UI Automation 尽力取得的控件名称与类型
+    control_name: str | None = None
+    control_type: str | None = None
     # 点击位置：虚拟屏幕绝对像素
     click_x: int = 0
     click_y: int = 0
@@ -77,6 +88,8 @@ class Session:
     created_at: str = field(default_factory=_now)
     title: str | None = None
     intro: str | None = None
+    # 录制讲解语音的转写文本（可选；没有录音时为空）
+    narration: str = ""
     steps: list[Step] = field(default_factory=list)
 
     def to_dict(self) -> dict:
@@ -84,23 +97,62 @@ class Session:
 
     @classmethod
     def from_dict(cls, data: dict) -> Session:
+        if not isinstance(data, dict):
+            raise ValueError("session.json 顶层必须是对象")
+        raw_steps = data.get("steps", [])
+        if not isinstance(raw_steps, list):
+            raw_steps = []
         steps = []
-        for raw in data.get("steps", []):
-            runs = [TypedRun(**run) for run in raw.pop("typed_runs", [])]
-            steps.append(Step(**raw, typed_runs=runs))
+        step_fields = {item.name for item in fields(Step)} - {"typed_runs"}
+        run_fields = {item.name for item in fields(TypedRun)}
+        for raw in raw_steps:
+            if not isinstance(raw, dict):
+                continue
+            raw = dict(raw)
+            raw_runs = raw.pop("typed_runs", [])
+            runs = []
+            if isinstance(raw_runs, list):
+                for run in raw_runs:
+                    if not isinstance(run, dict):
+                        continue
+                    run_data = {key: value for key, value in run.items() if key in run_fields}
+                    if "text" in run_data:
+                        runs.append(TypedRun(**run_data))
+            step_data = {key: value for key, value in raw.items() if key in step_fields}
+            steps.append(Step(**step_data, typed_runs=runs))
         return cls(
             id=data.get("id", uuid.uuid4().hex[:12]),
             created_at=data.get("created_at", _now()),
             title=data.get("title"),
             intro=data.get("intro"),
+            narration=_optional_str(data.get("narration")),
             steps=steps,
         )
 
     def save(self, session_dir: Path) -> Path:
         path = session_dir / "session.json"
-        path.write_text(
-            json.dumps(self.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+        path.parent.mkdir(parents=True, exist_ok=True)
+        payload = json.dumps(self.to_dict(), ensure_ascii=False, indent=2)
+        temporary_path: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                dir=path.parent,
+                prefix=f"{path.name}.",
+                suffix=".tmp",
+                delete=False,
+            ) as temporary_file:
+                temporary_path = Path(temporary_file.name)
+                temporary_file.write(payload)
+            temporary_path.replace(path)
+        except OSError:
+            if temporary_path is not None:
+                try:
+                    temporary_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+            raise
         return path
 
     @classmethod

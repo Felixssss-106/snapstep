@@ -1,5 +1,9 @@
 name: Publish
 
+permissions:
+  id-token: write
+  contents: read
+
 on:
   workflow_dispatch:
   push:
@@ -13,12 +17,10 @@ jobs:
     #   Owner: Felixssss-106  Repository: snapstep
     #   Workflow name: publish.yml  Environment: pypi
     runs-on: ubuntu-latest
-    permissions:
-      id-token: write
     environment: pypi
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Build sdist and wheel
@@ -27,4 +29,4 @@ jobs:
           python -m build
           twine check dist/*
       - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
+        uses: pypa/gh-action-pypi-publish@v1.14.3

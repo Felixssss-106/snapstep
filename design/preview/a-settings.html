@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>SnapStep 界面预览 · 方向 A 工作台 · 设置</title>
+<link rel="stylesheet" href="assets/base.css">
+<link rel="stylesheet" href="assets/a.css">
+<link rel="stylesheet" href="assets/a-extra.css">
+</head>
+<body class="dir-a" data-state="record">
+<div class="artboard">
+  <div class="win app settings">
+    <header class="titlebar">
+      <span class="logo" data-logo="idle"></span>
+      <span class="t">SnapStep</span>
+      <span class="sp"></span>
+      <div class="caption"><span data-icon="win-min"></span><span data-icon="win-max"></span><span class="close" data-icon="win-close"></span></div>
+    </header>
+    <div class="app-body">
+      <nav class="rail">
+        <ul class="nav">
+          <li><i data-icon="home"></i>首页</li>
+          <li><i data-icon="book"></i>我的教程</li>
+          <li class="on"><i data-icon="sliders"></i>设置</li>
+        </ul>
+        <div class="rail-foot">
+          <a class="update-card" href="#">
+            <b>新版本 v0.2.3 可用</b>
+            <span>查看更新内容 <i data-icon="external"></i></span>
+          </a>
+          <div class="ver">v0.2.2 · <a href="#">检查更新</a></div>
+        </div>
+      </nav>
+      <main class="content">
+        <div class="page-head">
+          <h1>设置</h1>
+          <span class="hint">配置文件 ~/.snapstep/config.json</span>
+        </div>
+        <div class="tabs">
+          <span data-set="record" class="on">录制</span>
+          <span data-set="ai">AI 文案</span>
+          <span data-set="export">导出</span>
+          <span data-set="about">关于</span>
+        </div>
+
+        <div class="panel p-record">
+          <section class="card">
+            <h3>快捷键与截屏</h3>
+            <div class="form-row">
+              <div class="fr-text"><b>全局快捷键</b><span>开始 / 停止录制，后台常驻时随时可用</span></div>
+              <div class="fr-ctl"><div class="input hotkey">Ctrl + Alt + S</div></div>
+            </div>
+            <div class="form-row">
+              <div class="fr-text"><b>界面稳定等待上限</b><span>点击后持续比对画面，界面停止变化即取「稳定帧」。加载慢的界面调大，操作快的场景调小。</span></div>
+              <div class="fr-ctl"><div class="input num">1500</div><span class="unit">毫秒</span></div>
+            </div>
+          </section>
+          <section class="card">
+            <h3>隐私与过滤</h3>
+            <div class="form-row">
+              <div class="fr-text"><b>隐私模式</b><span>完全不截屏，只记录步骤文字</span></div>
+              <div class="fr-ctl"><span class="switch"></span></div>
+            </div>
+            <div class="form-row">
+              <div class="fr-text"><b>密码框输入自动隐藏</b><span>尽力检测密码框，其中的键入以 •••• 代替</span></div>
+              <div class="fr-ctl"><span class="switch on"></span></div>
+            </div>
+            <div class="form-row">
+              <div class="fr-text"><b>自动过滤无变化的无效点击</b><span>停止录制时比对相邻步骤的画面，没点出变化且没有输入的点击会被剔除</span></div>
+              <div class="fr-ctl"><span class="switch"></span></div>
+            </div>
+            <div class="form-row">
+              <div class="fr-text"><b>记录点击 / 快捷键对应的控件名称</b><span>通过 Windows UI Automation 读取，仅保存在本机会话</span></div>
+              <div class="fr-ctl"><span class="switch on"></span></div>
+            </div>
+          </section>
+        </div>
+
+        <div class="panel p-ai">
+          <section class="card pad">
+            <div class="ai-status">
+              <i data-icon="check"></i>
+              <div><b>已配置，教程文案将由 AI 生成</b><span>调用失败时自动退回本地模板文案，教程永远能生成。</span></div>
+            </div>
+          </section>
+          <section class="card">
+            <h3>接口</h3>
+            <div class="form-row">
+              <div class="fr-text"><b>预设</b><span>选择后自动填入 Base URL 和模型</span></div>
+              <div class="fr-ctl"><div class="seg"><span>GLM 智谱</span><span class="on">DeepSeek</span><span>OpenAI</span><span>自定义</span></div></div>
+            </div>
+            <div class="form-row">
+              <div class="fr-text"><b>协议</b><span>OpenAI 兼容接口或 Anthropic 接口</span></div>
+              <div class="fr-ctl"><div class="seg"><span class="on">OpenAI</span><span>Anthropic</span></div></div>
+            </div>
+            <div class="form-row">
+              <div class="fr-text"><b>Base URL</b></div>
+              <div class="fr-ctl"><div class="input wide">https://api.deepseek.com/v1</div></div>
+            </div>
+            <div class="form-row">
+              <div class="fr-text"><b>模型</b></div>
+              <div class="fr-ctl"><div class="input wide">deepseek-chat</div></div>
+            </div>
+            <div class="form-row">
+              <div class="fr-text"><b>API Key</b><span>只保存在本机配置文件</span></div>
+              <div class="fr-ctl" style="width:340px"><div class="input key">••••••••••••••••••••</div><span class="icon-btn"><i data-icon="eye"></i></span></div>
+            </div>
+            <div class="form-row">
+              <div class="fr-text"><b>文案语言</b></div>
+              <div class="fr-ctl"><div class="seg"><span class="on">中文</span><span>English</span></div></div>
+            </div>
+          </section>
+          <p class="privacy-note"><i data-icon="shield"></i>只有操作文字摘要会发送给你配置的 API，截图不会上传。</p>
+        </div>
+
+        <div class="panel p-export">
+          <section class="card">
+            <h3>导出</h3>
+            <div class="form-row">
+              <div class="fr-text"><b>默认格式</b><span>HTML 适合直接发人，Markdown 适合贴 wiki / 仓库，Word 适合正式文档</span></div>
+              <div class="fr-ctl"><div class="seg"><span class="on">HTML</span><span>Markdown</span><span>Word</span></div></div>
+            </div>
+            <div class="form-row">
+              <div class="fr-text"><b>导出目录</b><span>留空时导出到会话目录下的 export；自定义目录会按 SnapStep-&lt;时间戳&gt; 建子文件夹，多次导出互不覆盖。</span></div>
+              <div class="fr-ctl"><div class="input" style="width:250px">D:\教程</div><button class="btn ghost sm">浏览…</button></div>
+            </div>
+            <div class="form-row">
+              <div class="fr-text"><b>HTML 内嵌截图</b><span>导出为单文件，截图以 base64 内嵌，方便直接分享</span></div>
+              <div class="fr-ctl"><span class="switch on"></span></div>
+            </div>
+          </section>
+        </div>
+
+        <div class="panel p-about">
+          <section class="card">
+            <h3>关于</h3>
+            <div class="form-row">
+              <div class="fr-text"><b>版本</b><span>SnapStep v0.2.2 · 开源版 Scribe / Tango 平替</span></div>
+              <div class="fr-ctl"><button class="btn ghost sm"><i data-icon="refresh"></i>检查更新</button></div>
+            </div>
+            <div class="form-row">
+              <div class="fr-text"><b>数据目录</b><span>配置、会话、截图都在 ~/.snapstep，删掉目录即彻底清除</span></div>
+              <div class="fr-ctl"><button class="btn ghost sm"><i data-icon="folder"></i>打开</button></div>
+            </div>
+            <div class="form-row">
+              <div class="fr-text"><b>项目主页</b><span>问题反馈和功能建议请提 Issue</span></div>
+              <div class="fr-ctl"><a class="about-link" href="#">github.com/Felixssss-106/snapstep <i data-icon="external"></i></a></div>
+            </div>
+          </section>
+        </div>
+
+        <div class="set-foot">
+          <span class="hint">录制中无法修改设置，请先停止录制。</span>
+          <button class="btn ghost">取消</button>
+          <button class="btn primary">保存</button>
+        </div>
+      </main>
+    </div>
+  </div>
+  <div class="state-switch">预览页签：<button data-set="record" class="on">录制</button><button data-set="ai">AI 文案</button><button data-set="export">导出</button><button data-set="about">关于</button></div>
+</div>
+<script src="assets/preview.js"></script>
+</body>
+</html>

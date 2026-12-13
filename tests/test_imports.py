@@ -10,6 +10,10 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import tomllib
+
+from snapstep import __version__
+
 SRC = Path(__file__).resolve().parents[1] / "src" / "snapstep"
 
 
@@ -48,4 +52,26 @@ def test_every_module_importable():
         name = ".".join(rel.parts)
         if name.endswith("__main__"):
             continue
+        importlib.import_module(name)
+
+
+def test_package_version_matches_pyproject():
+    project = tomllib.loads((SRC.parents[1] / "pyproject.toml").read_text(encoding="utf-8"))
+    assert project["project"]["version"] == __version__
+
+
+def test_platform_modules_import_on_non_windows():
+    """非 Windows 上模块级导入不得触碰 ctypes.windll（macOS/Linux 都要能起）。"""
+    import importlib
+    import sys
+
+    modules = [
+        "snapstep.recorder",
+        "snapstep.privacy",
+        "snapstep.capture",
+        "snapstep.hotkeys",
+        "snapstep.config",
+    ]
+    for name in modules:
+        sys.modules.pop(name, None)
         importlib.import_module(name)

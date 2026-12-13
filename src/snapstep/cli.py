@@ -29,7 +29,7 @@ def resolve_export_dir(
     配置的自定义目录按会话建子文件夹（SnapStep-<时间戳>），避免多次导出互相覆盖。
     """
     if explicit is not None:
-        return explicit
+        return explicit.expanduser()
     raw = (cfg.export.dir or "").strip()
     if not raw:
         return session_dir / "export"
@@ -40,7 +40,75 @@ def resolve_export_dir(
     slug = ts[:10].replace("-", "") + "-" + ts[11:19].replace(":", "")
     if not slug.strip("-"):
         slug = session.id
-    return base / f"SnapStep-{slug}"
+    stem = f"SnapStep-{slug}"
+    candidate = base / stem
+    counter = 2
+    while candidate.exists():
+        candidate = base / f"{stem}-{counter}"
+        counter += 1
+    return candidate
+
+
+def _run_media_sources(session: Session, session_dir: Path, cfg: Config) -> None:
+    """导出前的可选增强：讲解语音转写挂到步骤、视觉模型补控件名。
+
+    两者都只在用户显式开启时执行，失败一律安静降级。
+    """
+    from .log import log_error
+
+    narration_file = session_dir / "narration.txt"
+    if narration_file.is_file():
+        try:
+            session.narration = narration_file.read_text(encoding="utf-8").strip()
+        except OSError as exc:
+            log_error(f"narration read failed: {exc}")
+    elif not session.narration:
+        # 没有手写讲稿时，尝试把会话目录里的录音转写（需自装 faster-whisper）
+        from .transcribe import transcribe_session
+
+        transcript = transcribe_session(session_dir, language=cfg.api.language)
+        if transcript.available and transcript.text:
+            session.narration = transcript.text
+
+    if cfg.api.vision and cfg.ai_enabled():
+        from .vision import describe_step_image
+        from .writer import AIWriter
+
+        writer = AIWriter(
+            cfg.api.base_url,
+            cfg.api.api_key,
+            cfg.api.model,
+            cfg.api.language,
+            cfg.api.protocol,
+        )
+        for step in session.steps:
+            if step.control_name or not step.screenshot:
+                continue
+            image = session_dir / step.screenshot
+            described = describe_step_image(writer, image, step.action, step.control_name)
+            if described:
+                step.control_name = described
+
+
+def draft_copy(session: Session, session_dir: Path, cfg: Config) -> str:
+    """整理窗口打开前预生成一份初稿（设计交接 6.2 方案 1）。
+
+    返回实际使用的 writer 名。只填字段，不落盘——用户改过的内容会在导出时
+    通过 apply_copy 的「已有内容不覆盖」规则保留下来。
+    """
+    from .writer import TemplateWriter, apply_copy
+
+    _run_media_sources(session, session_dir, cfg)
+    ai = None
+    if cfg.ai_enabled():
+        ai = AIWriter(
+            cfg.api.base_url,
+            cfg.api.api_key,
+            cfg.api.model,
+            cfg.api.language,
+            cfg.api.protocol,
+        )
+    return apply_copy(session, TemplateWriter(cfg.api.language), ai)
 
 
 def generate_and_export(
@@ -54,6 +122,7 @@ def generate_and_export(
     """生成文案并导出。CLI 与 GUI 共用。返回 (writer 名称, 导出文件列表)。"""
     from .export import export_session
 
+    _run_media_sources(session, session_dir, cfg)
     use_ai = cfg.ai_enabled() if use_ai is None else (use_ai and cfg.ai_enabled())
     ai = (
         AIWriter(
@@ -75,6 +144,9 @@ def generate_and_export(
         fmt or cfg.export.format,
         target,
         cfg.export.embed_images,
+        redact=cfg.export.mask_sensitive,
+        team=cfg.export.team,
+        template_dir=cfg.export.template,
     )
     return used, paths
 
@@ -138,28 +210,50 @@ def cmd_config(args, cfg: Config) -> int:
         print(json.dumps(_config_to_dict(cfg), ensure_ascii=False, indent=2))
         return 0
     if args.config_action == "get":
-        print(_get_key(cfg, args.key))
+        try:
+            value = _get_key(cfg, args.key)
+        except (AttributeError, KeyError):
+            print(f"错误：未知配置项 {args.key}", file=sys.stderr)
+            return 2
+        if args.key == "api.api_key":
+            print("已设置" if value else "未设置")
+        else:
+            print(value)
         return 0
     # set
-    _set_key(cfg, args.key, args.value)
-    save_config(cfg)
-    print(f"已保存 {args.key} = {args.value}")
+    if args.value is None:
+        print(f"错误：设置 {args.key} 时缺少值", file=sys.stderr)
+        return 2
+    try:
+        _set_key(cfg, args.key, args.value)
+        save_config(cfg)
+    except (AttributeError, KeyError, ValueError) as exc:
+        print(f"错误：{exc}", file=sys.stderr)
+        return 2
+    if args.key == "api.api_key":
+        print(f"已保存 {args.key}（值已隐藏）")
+    else:
+        print(f"已保存 {args.key} = {args.value}")
     return 0
 
 
 def _config_to_dict(cfg: Config) -> dict:
-    return {
+    data = {
         "hotkey": cfg.hotkey,
         "capture": {f.name: getattr(cfg.capture, f.name) for f in dc_fields(cfg.capture)},
         "privacy": {f.name: getattr(cfg.privacy, f.name) for f in dc_fields(cfg.privacy)},
         "api": {f.name: getattr(cfg.api, f.name) for f in dc_fields(cfg.api)},
         "export": {f.name: getattr(cfg.export, f.name) for f in dc_fields(cfg.export)},
     }
+    data["api"]["api_key"] = "<已设置，值已隐藏>" if cfg.api.api_key else "<未设置>"
+    return data
 
 
 def _get_key(cfg: Config, key: str) -> object:
     target: object = cfg
     for part in key.split("."):
+        if part.startswith("_") or not hasattr(target, part):
+            raise AttributeError(key)
         target = getattr(target, part)
     return target
 
@@ -168,18 +262,31 @@ def _set_key(cfg: Config, key: str, value: str) -> None:
     parts = key.split(".")
     target: object = cfg
     for part in parts[:-1]:
+        if part.startswith("_") or not hasattr(target, part):
+            raise AttributeError(f"未知配置项 {key}")
         target = getattr(target, part)
     leaf = parts[-1]
-    if not hasattr(target, leaf):
+    if leaf.startswith("_") or not hasattr(target, leaf):
         valid = _valid_keys(cfg)
-        raise SystemExit(f"未知配置项 {key}。可用项：\n  " + "\n  ".join(valid))
+        raise ValueError(f"未知配置项 {key}。可用项：\n  " + "\n  ".join(valid))
     current = getattr(target, leaf)
     if isinstance(current, bool):
-        setattr(target, leaf, value.lower() in ("1", "true", "yes", "on"))
+        normalized = value.lower()
+        if normalized not in ("1", "0", "true", "false", "yes", "no", "on", "off"):
+            raise ValueError(f"{key} 需要 true/false")
+        setattr(target, leaf, normalized in ("1", "true", "yes", "on"))
     elif isinstance(current, int):
         setattr(target, leaf, int(value))
     else:
-        setattr(target, leaf, value)
+        if key == "api.protocol" and value.lower() not in ("openai", "anthropic"):
+            raise ValueError("api.protocol 仅支持 openai 或 anthropic")
+        if key == "api.language" and value.lower() not in ("zh", "en"):
+            raise ValueError("api.language 仅支持 zh 或 en")
+        if key == "export.format" and value.lower() not in ("md", "html", "docx"):
+            raise ValueError("export.format 仅支持 md、html 或 docx")
+        lower_keys = ("api.protocol", "api.language", "export.format")
+        normalized = value.lower() if key in lower_keys else value
+        setattr(target, leaf, normalized)
 
 
 def _valid_keys(cfg: Config) -> list[str]:

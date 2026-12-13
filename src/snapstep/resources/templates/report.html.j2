@@ -30,6 +30,7 @@
   .shot { display:block; width:100%; border:1px solid var(--border); border-radius:10px; }
   footer { color:var(--muted); font-size:13px; text-align:center; margin-top:48px; }
   footer a { color:var(--muted); }
+  footer .team { color:var(--ink); font-weight:600; font-size:14px; margin:0 0 6px; }
 </style>
 </head>
 <body>
@@ -50,7 +51,10 @@
   </section>
   {% endfor %}
 
-  <footer>由 <a href="https://github.com/Felixssss-106/snapstep">SnapStep</a> 自动生成</footer>
+  <footer>
+    {% if team %}<p class="team">{{ team }}</p>{% endif %}
+    由 <a href="https://github.com/Felixssss-106/snapstep">SnapStep</a> 自动生成
+  </footer>
 </main>
 </body>
 </html>

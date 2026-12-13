@@ -1,0 +1,75 @@
+
+/* ---------- A2 步骤整理 ---------- */
+.dir-a .editor{left:50px;top:44px;width:1180px;height:712px}
+.ed-top{height:56px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 20px;border-bottom:1px solid var(--line)}
+.ed-meta{display:flex;align-items:center;gap:8px}
+.ed-meta b{font-size:16px;font-weight:650;margin-right:4px}
+.ed-meta .chip.ai{background:var(--primary-weak);color:var(--primary)}
+.ed-tip{font-size:12.5px;color:var(--muted)}
+.ed-body{flex:1;display:flex;min-height:0}
+.ed-steps{width:292px;flex:none;border-right:1px solid var(--line);display:flex;flex-direction:column;background:#FBFCFE}
+.ed-steps-head{padding:14px 16px 8px;font-size:13px;font-weight:650;color:var(--muted);letter-spacing:.04em}
+.step-list{flex:1;padding:0 8px;display:flex;flex-direction:column;gap:4px}
+.step-list li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid transparent}
+.step-list li>i{color:var(--faint);font-size:14px}
+.step-list .sl-text{flex:1;min-width:0}
+.sl-text b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.step-list .sl-text span{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sl-thumb{width:64px;flex:none;border-radius:5px;overflow:hidden}
+.step-list li.on{background:var(--primary-weak);border-color:#C9DBFF}
+.ed-steps-foot{padding:10px 12px;border-top:1px solid var(--line);display:flex;gap:6px}
+.ed-steps-foot .btn{flex:1;justify-content:center;padding:0 6px}
+.btn.danger-text{color:#D92D20}
+.ed-shot{flex:1;min-width:0;display:flex;flex-direction:column}
+.ed-toolbar{height:52px;flex:none;display:flex;align-items:center;gap:8px;padding:0 16px;border-bottom:1px solid var(--line)}
+.ed-toolbar .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+.select{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 10px;border-radius:7px;border:1px solid var(--line-strong);
+  background:var(--surface);font-size:13px;color:var(--ink-2);white-space:nowrap}
+.select i{font-size:12px;color:var(--muted)}
+.ed-canvas{flex:1;min-height:0;background:#EEF1F6;display:flex;align-items:center;justify-content:center;padding:20px}
+.ed-img{width:100%;max-width:580px}
+.ed-hint{height:38px;flex:none;display:flex;align-items:center;gap:6px;padding:0 16px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line)}
+.ed-hint i{font-size:14px}
+.ed-inspector{width:300px;flex:none;border-left:1px solid var(--line);padding:16px 18px;display:flex;flex-direction:column;gap:14px;background:var(--surface)}
+.opt{font-weight:400;color:var(--faint);font-size:12px;margin-left:4px}
+.typed{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:8px;background:#F6F8FC;
+  border:1px solid var(--line);font-family:var(--mono);font-size:13px;color:var(--ink-2)}
+.typed i{font-size:15px;color:var(--muted)}
+.meta-list{font-size:12.5px;color:var(--muted)}
+.ed-foot{height:60px;flex:none;display:flex;align-items:center;gap:10px;padding:0 20px;border-top:1px solid var(--line);background:#FBFCFE}
+.ed-foot .status{flex:1;font-size:13px;color:var(--muted)}
+
+/* ---------- A3 设置 ---------- */
+.dir-a .settings{left:80px;top:24px;width:1120px;height:744px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.tabs span{padding:8px 14px;font-size:14px;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer}
+.tabs span.on{color:var(--primary);border-bottom-color:var(--primary);font-weight:600}
+.card{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:4px 18px 8px;margin-bottom:12px}
+.card.pad{padding:14px 18px}
+.card h3{font-size:12.5px;font-weight:650;color:var(--muted);letter-spacing:.06em;padding:10px 0 6px}
+.form-row{display:flex;align-items:center;gap:24px;padding:10px 0;border-top:1px solid var(--line)}
+.card h3 + .form-row{border-top:0;padding-top:4px}
+.fr-text{flex:1;min-width:0}
+.fr-text b{display:block;font-size:14px;font-weight:600}
+.fr-text span{font-size:12.5px;color:var(--muted);line-height:1.55}
+.fr-ctl{flex:none;display:flex;align-items:center;gap:8px}
+.input.hotkey{width:180px;font-family:var(--mono);font-size:13px}
+.input.num{width:92px;text-align:right;font-family:var(--mono);font-size:13px}
+.input.wide{width:340px}
+.input.key{flex:1;font-family:var(--mono);font-size:13px;letter-spacing:.08em}
+.unit{font-size:13px;color:var(--muted)}
+.ai-status{display:flex;align-items:flex-start;gap:12px}
+.ai-status i{font-size:18px;color:var(--ok);margin-top:2px}
+.ai-status b{display:block;font-size:14px;font-weight:600}
+.ai-status span{font-size:12.5px;color:var(--muted)}
+.privacy-note{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);padding:0 4px}
+.privacy-note i{font-size:15px;color:var(--primary)}
+.about-link{display:inline-flex;align-items:center;gap:5px;color:var(--primary);font-size:13.5px}
+.about-link i{font-size:13px}
+.set-foot{display:flex;align-items:center;gap:10px;margin-top:12px}
+.set-foot .hint{flex:1}
+body[data-state="record"] .panel:not(.p-record),
+body[data-state="ai"] .panel:not(.p-ai),
+body[data-state="export"] .panel:not(.p-export),
+body[data-state="about"] .panel:not(.p-about){display:none}
+.dir-a .settings + .state-switch{left:80px;bottom:6px}

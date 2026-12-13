@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>SnapStep 界面预览 · 融合流程 · 设置</title>
+<link rel="stylesheet" href="assets/shadcn.css">
+<link rel="stylesheet" href="assets/screens.css">
+</head>
+<body class="desk" data-state="record">
+<div class="artboard">
+  <div class="bgwin">
+    <div class="bgwin-bar"><i></i><i></i><i></i><span>发布新文章 - 后台管理</span><div class="caption"><span><i data-icon="win-min"></i></span><span><i data-icon="win-max"></i></span><span class="close"><i data-icon="win-close"></i></span></div></div>
+    <div class="shot" data-fs="form"></div>
+  </div>
+
+  <div class="overlay"></div>
+  <div class="dialog settings">
+    <button class="btn ghost icon sm dialog-close" title="关闭"><i data-icon="x"></i></button>
+    <div>
+      <h2 class="dialog-title">设置</h2>
+      <p class="dialog-desc">配置保存在 ~/.snapstep/config.json，录制中无法修改。</p>
+    </div>
+    <div class="tabs">
+      <span data-set="record" class="on">录制</span>
+      <span data-set="ai">AI 文案</span>
+      <span data-set="export">导出</span>
+      <span data-set="about">关于</span>
+    </div>
+
+    <div class="panel p-record">
+      <div class="field-row"><div class="field-content"><span class="field-label">全局快捷键</span><span class="field-desc">开始 / 停止录制，后台常驻时随时可用</span></div><div class="input w-40">Ctrl + Alt + S</div></div>
+      <div class="field-row"><div class="field-content"><span class="field-label">界面稳定等待上限</span><span class="field-desc">点击后持续比对画面，界面停止变化即取「稳定帧」；加载慢的界面调大。</span></div><div class="ctl"><div class="input w-20">1500</div><span class="unit">毫秒</span></div></div>
+      <div class="field-row"><div class="field-content"><span class="field-label">隐私模式</span><span class="field-desc">完全不截屏，只记录步骤文字</span></div><span class="switch"></span></div>
+      <div class="field-row"><div class="field-content"><span class="field-label">密码框输入自动隐藏</span><span class="field-desc">尽力检测密码框，其中的键入以 •••• 代替</span></div><span class="switch on"></span></div>
+      <div class="field-row"><div class="field-content"><span class="field-label">自动过滤无变化的无效点击</span><span class="field-desc">停止录制时比对相邻步骤的画面，没点出变化且没有输入的点击会被剔除。</span></div><span class="switch"></span></div>
+      <div class="field-row"><div class="field-content"><span class="field-label">记录控件名称</span><span class="field-desc">通过 Windows UI Automation 读取点击 / 快捷键对应的控件名称，仅保存在本机。</span></div><span class="switch on"></span></div>
+      <div class="field-row"><div class="field-content"><span class="field-label">记录快捷键步骤</span><span class="field-desc">把 Ctrl+S 等组合键记录为快捷键步骤；关闭后组合键既不记成步骤，也不当作输入文本。</span></div><span class="switch on"></span></div>
+    </div>
+
+    <div class="panel p-ai">
+      <div class="alert" style="margin-bottom:8px">
+        <i data-icon="circle-check"></i>
+        <div><b>已配置，教程文案将由 AI 生成</b><br><span>调用失败时自动退回本地模板文案，教程永远能生成。</span></div>
+      </div>
+      <div class="field-row"><div class="field-content"><span class="field-label">预设</span><span class="field-desc">选择后自动填入 Base URL 和模型</span></div><span class="select">DeepSeek<i data-icon="chevron-down"></i></span></div>
+      <div class="field-row"><div class="field-content"><span class="field-label">协议</span><span class="field-desc">OpenAI 兼容接口或 Anthropic 接口</span></div><span class="select">OpenAI<i data-icon="chevron-down"></i></span></div>
+      <div class="field-row"><div class="field-content"><span class="field-label">Base URL</span><span class="field-desc"></span></div><div class="input w-64">https://api.deepseek.com/v1</div></div>
+      <div class="field-row"><div class="field-content"><span class="field-label">模型</span><span class="field-desc"></span></div><div class="input w-64">deepseek-chat</div></div>
+      <div class="field-row"><div class="field-content"><span class="field-label">API Key</span><span class="field-desc">只保存在本机配置文件</span></div><div class="input-group"><div class="input">••••••••••••••••••••</div><span class="addon"><span class="btn ghost icon xs"><i data-icon="eye"></i></span></span></div></div>
+      <div class="field-row"><div class="field-content"><span class="field-label">文案语言</span><span class="field-desc"></span></div><span class="select">中文<i data-icon="chevron-down"></i></span></div>
+      <div class="field-row"><div class="field-content"><span class="field-label">AI 视觉读截图</span><span class="field-desc">把截图发给 AI 识别控件，需要支持视觉的模型；开启后每步截图会随请求上传。</span></div><span class="switch"></span></div>
+      <p class="privacy-note"><i data-icon="shield-check"></i>默认只发送操作文字摘要；打开「AI 视觉读截图」后截图才会发给该 API。</p>
+    </div>
+
+    <div class="panel p-export">
+      <div class="field-row"><div class="field-content"><span class="field-label">默认格式</span><span class="field-desc">HTML 适合直接发人，Markdown 适合贴 wiki / 仓库，Word 适合正式文档，PDF 适合打印</span></div><span class="select">HTML<i data-icon="chevron-down"></i></span></div>
+      <div class="field-row"><div class="field-content"><span class="field-label">导出目录</span><span class="field-desc">留空时导出到会话目录下的 export；自定义目录会按 SnapStep-&lt;时间戳&gt; 建子文件夹，多次导出互不覆盖。</span></div><div class="ctl"><div class="input" style="width:200px">D:\教程</div><button class="btn outline">浏览…</button></div></div>
+      <div class="field-row"><div class="field-content"><span class="field-label">HTML 内嵌截图</span><span class="field-desc">导出为单文件，截图以 base64 内嵌，方便直接分享</span></div><span class="switch on"></span></div>
+      <div class="field-row"><div class="field-content"><span class="field-label">自动打码敏感信息</span><span class="field-desc">导出时自动打码手机号 / 邮箱 / 身份证 / 银行卡；只替换导出文本里的敏感串。</span></div><span class="switch on"></span></div>
+    </div>
+
+    <div class="panel p-about">
+      <div class="field-row"><div class="field-content"><span class="field-label">版本</span><span class="field-desc">SnapStep v0.2.2 · 开源版 Scribe / Tango 平替</span></div><button class="btn outline"><i data-icon="refresh-cw"></i>检查更新</button></div>
+      <div class="field-row"><div class="field-content"><span class="field-label">数据目录</span><span class="field-desc">配置、会话、截图都在 ~/.snapstep，删掉目录即彻底清除</span></div><button class="btn outline"><i data-icon="folder"></i>打开</button></div>
+      <div class="field-row"><div class="field-content"><span class="field-label">项目主页</span><span class="field-desc">问题反馈和功能建议请提 Issue</span></div><a class="about-link" href="#">github.com/Felixssss-106/snapstep<i data-icon="external-link"></i></a></div>
+    </div>
+
+    <div class="dialog-footer">
+      <button class="btn ghost">取消</button>
+      <button class="btn primary">保存</button>
+    </div>
+  </div>
+
+  <div class="taskbar">
+    <i></i><i></i><i></i>
+    <i class="tb-app"><span class="logo" data-logo="idle"></span></i>
+    <i></i>
+    <div class="tb-clock">10:26<br>2026/12/13</div>
+  </div>
+
+  <div class="state-switch" style="left:24px;bottom:60px">预览页签：<button data-set="record" class="on">录制</button><button data-set="ai">AI 文案</button><button data-set="export">导出</button><button data-set="about">关于</button></div>
+</div>
+<script src="assets/icons.js"></script>
+<script src="assets/preview.js"></script>
+</body>
+</html>

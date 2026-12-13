@@ -1,0 +1,117 @@
+/* 方向 C · 文档感：教程文档就是产品。暖纸色、墨色文字、红色序号（与导出的 HTML 模板同一套） */
+.dir-c{
+  --stage:linear-gradient(135deg,#EFE9DE 0%,#E0D8C8 100%);
+  --surface:#FFFDF9; --desk:#F3EEE5; --line:#E6E0D6; --line-strong:#D5CEC2;
+  --ink:#1F2329; --ink-2:#3A3F47; --muted:#8A8F98; --faint:#B3ADA2;
+  --primary:#F53F3F; --primary-weak:#FDECEA; --link:#2F6FED; --ok:#1F9D55; --warn:#A66A00;
+  --titlebar:#FBF8F2; --input-bg:#FFFFFF; --seg-bg:#F1ECE3; --chip-bg:#F1ECE3;
+}
+.dir-c .win{box-shadow:0 0 0 1px rgba(60,50,30,.12),0 24px 60px rgba(60,50,30,.18),0 4px 12px rgba(60,50,30,.08)}
+.dir-c .titlebar{background:var(--titlebar)}
+.dir-c .btn.primary{background:var(--primary)}
+.dir-c .btn.text{color:var(--link)}
+.dir-c .input,.dir-c .textarea{background:var(--input-bg);border-color:var(--line-strong)}
+.dir-c .input.focus{border-color:var(--link);box-shadow:0 0 0 3px #E9F0FF}
+.dir-c .seg span.on{box-shadow:0 0 0 1px var(--line)}
+.dir-c .state-switch{color:#7A7265}
+.dir-c .state-switch button{background:rgba(255,253,249,.8);color:#7A7265;box-shadow:0 0 0 1px rgba(60,50,30,.16)}
+
+/* 桌面场景 */
+.dir-c .scene-label{color:rgba(60,50,30,.5)}
+.dir-c .bgwin{background:var(--surface);box-shadow:0 0 0 1px rgba(60,50,30,.12),0 24px 60px rgba(60,50,30,.2)}
+.dir-c .bgwin-bar{background:#F3EEE5;color:var(--ink-2)}
+.dir-c .bgwin-bar i{background:#D5CEC2}
+.dir-c .taskbar{background:rgba(251,248,242,.94);border-top-color:rgba(60,50,30,.1)}
+.dir-c .taskbar i{background:rgba(60,50,30,.07)}
+.dir-c .taskbar .tb-app{background:rgba(60,50,30,.1)}
+.dir-c .taskbar .tb-app::after{background:var(--rec)}
+.dir-c .taskbar .tb-clock{color:var(--ink-2)}
+
+/* 录制条 */
+.cbar{position:absolute;display:flex;align-items:center;height:44px;padding:0 6px 0 16px;border-radius:22px;background:var(--surface);
+  border:1px solid var(--line-strong);box-shadow:0 10px 30px rgba(60,50,30,.18);color:var(--ink);white-space:nowrap;z-index:10}
+.cbar-dot{width:10px;height:10px;border-radius:50%;background:var(--rec);box-shadow:0 0 0 4px rgba(245,63,63,.18);margin-right:9px}
+.cbar-time{font-family:var(--mono);font-size:14.5px;font-weight:600;margin-right:12px}
+.cbar-count{font-size:13px;color:var(--muted);margin-right:10px}
+.cbar-count b{color:var(--ink);font-weight:600}
+.stair{display:flex;align-items:flex-end;gap:2px;height:16px;margin-right:8px}
+.stair i{width:4px;border-radius:1.5px;background:var(--rec)}
+.cbar-sep{width:1px;height:20px;background:var(--line-strong);margin:0 6px}
+.cbar-btn{height:32px;padding:0 11px;border-radius:16px;display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-2)}
+.cbar-btn i{font-size:14px}
+.cbar-btn.on{background:var(--seg-bg)}
+.cbar-btn.stop{background:var(--rec);color:#fff;padding:0 13px}
+.cbar.paused .cbar-dot{background:#A39B8C;box-shadow:0 0 0 4px rgba(163,155,140,.2)}
+.cbar-state{font-size:13px;font-weight:600;color:var(--ink-2);margin-right:10px}
+.cbar .input{width:230px;height:32px;border-radius:16px;font-size:13px;margin-right:4px}
+.cbar-note{position:absolute;font-size:12px;color:rgba(60,50,30,.6);z-index:10}
+
+/* 托盘菜单（浅色） */
+.dir-c .tmenu{background:#FFFFFF;border-color:var(--line);box-shadow:0 18px 50px rgba(60,50,30,.22)}
+.dir-c .tm-head span{color:var(--muted)}
+.dir-c .tm-sep{background:var(--line)}
+.dir-c .tm-item{color:var(--ink-2)}
+.dir-c .tm-item i{color:var(--muted)}
+.dir-c .tm-item kbd{color:var(--faint)}
+.dir-c .tm-item.hot{background:none;color:var(--rec);font-weight:600}
+.dir-c .tm-item.hot i,.dir-c .tm-item.hot kbd{color:var(--rec)}
+.dir-c .tm-update{color:var(--warn)}
+
+/* C2 教程文档 */
+.dir-c .doc{left:40px;top:20px;width:1200px;height:730px}
+.doc-top{height:60px;flex:none;display:flex;align-items:center;gap:12px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--surface)}
+.doc-title b{display:block;font-family:var(--serif);font-size:19px;font-weight:700;line-height:1.3}
+.doc-title span{font-size:12px;color:var(--muted)}
+.doc-top .sp{flex:1}
+.doc-body{flex:1;display:flex;min-height:0}
+.doc-outline{width:210px;flex:none;border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;background:var(--titlebar)}
+.ol-head{font-size:12px;font-weight:650;letter-spacing:.08em;color:var(--muted);padding:0 8px 8px}
+.doc-outline li{display:flex;align-items:center;gap:9px;height:34px;padding:0 8px;border-radius:8px;font-size:13.5px;color:var(--ink-2)}
+.doc-outline li .num{width:20px;height:20px;font-size:11.5px;background:none;color:var(--muted);box-shadow:inset 0 0 0 1.5px var(--line-strong)}
+.doc-outline li.on{background:#fff;box-shadow:0 0 0 1px var(--line);font-weight:600}
+.doc-outline li.on .num{background:var(--rec);color:#fff;box-shadow:none}
+.ol-foot{margin-top:auto;font-size:11.5px;line-height:1.6;color:var(--faint);padding:0 8px;word-break:break-all}
+.doc-desk{flex:1;min-width:0;background:var(--desk);padding:24px 0;overflow:hidden}
+.page{width:620px;margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:4px;padding:32px 44px 40px;
+  box-shadow:0 2px 6px rgba(60,50,30,.06),0 12px 28px rgba(60,50,30,.08)}
+.pg-meta{font-size:12px;color:var(--muted);letter-spacing:.02em}
+.page h1{font-family:var(--serif);font-size:28px;font-weight:700;line-height:1.35;margin:6px 0 8px}
+.pg-intro{font-size:14.5px;color:var(--muted);margin-bottom:22px}
+.pg-step{position:relative;border:1px solid var(--line);border-radius:12px;padding:16px 18px 18px;margin-bottom:16px}
+.pg-step.on{border-color:var(--link);box-shadow:0 0 0 3px #E9F0FF}
+.pg-head{display:flex;align-items:center;gap:10px}
+.pg-head h2{font-size:16.5px;font-weight:650}
+.pg-desc{font-size:14px;color:var(--ink-2);margin:6px 0 10px;line-height:1.7}
+.pg-typed{font-size:13.5px;color:var(--ink-2);margin:0 0 10px}
+.pg-typed code{font-family:var(--mono);font-size:12.5px;background:var(--seg-bg);border:1px solid var(--line);border-radius:5px;padding:1px 7px}
+.pg-tools{position:absolute;right:12px;top:-15px;display:flex;gap:2px;padding:2px;background:#fff;border:1px solid var(--line-strong);border-radius:9px;
+  box-shadow:0 4px 12px rgba(60,50,30,.12)}
+.pg-tools .icon-btn{width:28px;height:28px;font-size:15px}
+.c-typed{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:8px;background:var(--titlebar);
+  border:1px solid var(--line);font-family:var(--mono);font-size:13px;color:var(--ink-2)}
+.c-typed i{font-size:15px;color:var(--muted)}
+.doc-insp{width:320px;flex:none;border-left:1px solid var(--line);padding:16px 18px;display:flex;flex-direction:column;gap:14px;background:var(--surface)}
+.insp-head{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:650}
+.insp-sep{height:1px;background:var(--line)}
+.insp-btns{display:flex;gap:6px;flex-wrap:wrap}
+.c-select{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:7px;border:1px solid var(--line-strong);
+  background:#fff;font-size:13px;color:var(--ink-2);white-space:nowrap}
+.c-select i{font-size:12px;color:var(--muted)}
+
+/* 导出完成 */
+.doc-dim{position:absolute;inset:0;background:rgba(31,35,41,.42);z-index:29;display:none}
+.done{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:470px;background:#fff;border-radius:16px;padding:28px 30px 24px;z-index:30;
+  box-shadow:0 0 0 1px rgba(60,50,30,.1),0 30px 80px rgba(31,35,41,.35);display:none}
+.done-ok{width:44px;height:44px;border-radius:50%;background:#E7F6EE;color:var(--ok);display:grid;place-items:center;font-size:24px;margin-bottom:14px}
+.done h2{font-family:var(--serif);font-size:22px;font-weight:700;margin-bottom:4px}
+.done>p{font-size:13.5px;color:var(--muted)}
+.done-file{display:flex;align-items:center;gap:12px;margin:18px 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--titlebar)}
+.done-file>i{font-size:26px;color:var(--rec)}
+.done-file div{flex:1;min-width:0}
+.done-file b{display:block;font-size:14.5px}
+.done-file span{font-size:12px;color:var(--muted);word-break:break-all}
+.done-note{font-size:12.5px;line-height:1.75;color:var(--muted);margin:0 0 18px}
+.done-note code{font-family:var(--mono);font-size:12px;background:var(--seg-bg);border-radius:5px;padding:1px 5px;color:var(--ink-2)}
+.done-actions{display:flex;justify-content:flex-end;gap:10px}
+body[data-state="done"] .doc-dim,body[data-state="done"] .done{display:block}
+.dir-c .state-switch{left:40px;bottom:8px}

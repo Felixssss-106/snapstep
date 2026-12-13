@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>SnapStep 界面预览 · 方向 C 文档感 · 教程文档与导出完成</title>
+<link rel="stylesheet" href="assets/base.css">
+<link rel="stylesheet" href="assets/c.css">
+</head>
+<body class="dir-c" data-state="edit">
+<div class="artboard">
+  <div class="win doc">
+    <header class="titlebar">
+      <span class="logo" data-logo="idle"></span>
+      <span class="t">发布新文章 — SnapStep</span>
+      <span class="sp"></span>
+      <div class="caption"><span data-icon="win-min"></span><span data-icon="win-max"></span><span class="close" data-icon="win-close"></span></div>
+    </header>
+    <div class="doc-top">
+      <div class="doc-title"><b>发布新文章</b><span>3 步 · 今天 10:24 录制 · AI 文案</span></div>
+      <span class="sp"></span>
+      <div class="seg"><span>Markdown</span><span class="on">HTML</span><span>Word</span></div>
+      <button class="btn text">跳过整理</button>
+      <button class="btn primary"><i data-icon="export"></i>完成并导出</button>
+    </div>
+    <div class="doc-body">
+      <aside class="doc-outline">
+        <div class="ol-head">目录</div>
+        <ol>
+          <li class="on"><span class="num">1</span>填写文章标题</li>
+          <li><span class="num">2</span>选择分类</li>
+          <li><span class="num">3</span>确认发布</li>
+        </ol>
+        <div class="ol-foot">会话保存在本机<br>~/.snapstep/sessions/<br>20261213-102400</div>
+      </aside>
+      <section class="doc-desk">
+        <article class="page">
+          <div class="pg-meta">2026-12-13 10:24 · SnapStep v0.2.2</div>
+          <h1>发布新文章</h1>
+          <p class="pg-intro">本文介绍如何在后台发布一篇新文章。</p>
+          <section class="pg-step on">
+            <div class="pg-tools">
+              <button class="icon-btn"><i data-icon="up"></i></button>
+              <button class="icon-btn"><i data-icon="down"></i></button>
+              <button class="icon-btn"><i data-icon="trash"></i></button>
+            </div>
+            <div class="pg-head"><span class="num">1</span><h2>填写文章标题</h2></div>
+            <p class="pg-desc">在「标题」输入框中填写文章标题。</p>
+            <p class="pg-typed">输入：<code>操作手册</code></p>
+            <div class="shot" data-fs="title" data-n="1" data-sel="33.2,19.6,9.4,8.4"></div>
+          </section>
+          <section class="pg-step">
+            <div class="pg-head"><span class="num">2</span><h2>选择分类</h2></div>
+            <p class="pg-desc">在「分类」下拉框中选择「帮助中心」。</p>
+            <div class="shot" data-fs="form" data-n="2"></div>
+          </section>
+          <section class="pg-step">
+            <div class="pg-head"><span class="num">3</span><h2>确认发布</h2></div>
+            <p class="pg-desc">核对内容后点击「确认发布」。</p>
+            <div class="shot" data-fs="confirm" data-n="3"></div>
+          </section>
+        </article>
+      </section>
+      <aside class="doc-insp">
+        <div class="insp-head"><span class="num">1</span>步骤 1</div>
+        <div><div class="field-label">步骤标题</div><div class="input focus">填写文章标题</div></div>
+        <div><div class="field-label">控件名称<span class="opt">自动识别，可修改</span></div><div class="input">标题 输入框</div></div>
+        <div><div class="field-label">步骤说明</div><div class="textarea">在「标题」输入框中填写文章标题。</div></div>
+        <div><div class="field-label">输入内容</div><div class="c-typed"><i data-icon="keyboard"></i>操作手册</div></div>
+        <div class="insp-sep"></div>
+        <div>
+          <div class="field-label">截图</div>
+          <div class="insp-btns" style="margin-bottom:8px">
+            <button class="btn ghost sm"><i data-icon="image"></i>替换截图…</button>
+            <button class="btn ghost sm"><i data-icon="camera"></i>补拍截图</button>
+          </div>
+          <div class="insp-btns">
+            <span class="c-select">高斯模糊<i data-icon="down"></i></span>
+            <button class="btn primary sm"><i data-icon="blur"></i>打码选区</button>
+            <button class="btn ghost sm"><i data-icon="undo"></i>撤销</button>
+          </div>
+        </div>
+        <p class="hint">在左侧截图中拖动，框选要打码的区域；原始截图会保留，可撤销。</p>
+      </aside>
+    </div>
+
+    <div class="doc-dim"></div>
+    <div class="done">
+      <div class="done-ok"><i data-icon="check"></i></div>
+      <h2>教程已生成</h2>
+      <p>3 步 · AI 文案</p>
+      <div class="done-file">
+        <i data-icon="file"></i>
+        <div><b>guide.html</b><span>D:\教程\SnapStep-20261213-102400\guide.html</span></div>
+        <a class="btn text sm" href="#">打开</a>
+      </div>
+      <p class="done-note">截图已内嵌成单文件，可以直接发给别人。需要 Markdown 或 Word？在设置里改默认格式，或运行 <code>snapstep export &lt;会话目录&gt; -f all</code>。</p>
+      <div class="done-actions">
+        <button class="btn ghost"><i data-icon="folder"></i>打开文件夹</button>
+        <button class="btn primary">完成</button>
+      </div>
+    </div>
+  </div>
+  <div class="state-switch">预览状态：<button data-set="edit" class="on">整理中</button><button data-set="done">导出完成</button></div>
+</div>
+<script src="assets/preview.js"></script>
+</body>
+</html>

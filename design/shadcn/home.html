@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>SnapStep 界面预览 · shadcn · 主窗口</title>
+<link rel="stylesheet" href="assets/shadcn.css">
+<link rel="stylesheet" href="assets/screens.css">
+</head>
+<body data-state="idle">
+<div class="artboard">
+  <div class="win home">
+    <header class="titlebar">
+      <span class="logo" data-logo="idle"></span>
+      <span class="t">SnapStep</span>
+      <div class="caption"><span><i data-icon="win-min"></i></span><span><i data-icon="win-max"></i></span><span class="close"><i data-icon="win-close"></i></span></div>
+    </header>
+    <main class="home-main">
+      <div class="home-head">
+        <div>
+          <h1>把屏幕操作整理成图文教程</h1>
+          <p>按 Ctrl + Alt + S 开始，像平常一样操作；停止后自动生成带截图的教程。</p>
+        </div>
+        <button class="btn ghost icon" title="设置"><i data-icon="settings"></i></button>
+      </div>
+
+      <div class="home-action idle-only">
+        <button class="btn primary lg" data-set="rec"><span class="rec-dot"></span>开始录制</button>
+        <span class="kbd-group"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">Alt</kbd><kbd class="kbd">S</kbd></span>
+        <span class="home-summary">自动截屏 · AI 文案（DeepSeek）· 导出 HTML</span>
+      </div>
+
+      <div class="rec-panel rec-only">
+        <div class="rec-info">
+          <span class="rec-dot"></span>
+          <div><b>正在录制</b><span class="sub">已捕获 7 步 · 窗口可最小化，录制在后台继续</span></div>
+          <span class="rec-timer">02:14</span>
+        </div>
+        <div class="rec-btns">
+          <button class="btn outline" title="Ctrl+Alt+P"><i data-icon="pause"></i>暂停</button>
+          <button class="btn outline" title="Ctrl+Alt+N"><i data-icon="message-square-plus"></i>添加备注</button>
+          <button class="btn destructive" title="Ctrl+Alt+S"><i data-icon="square"></i>停止录制</button>
+        </div>
+      </div>
+
+      <div class="sec-head">
+        <h2>最近的教程</h2>
+        <a class="link" href="#">打开会话文件夹</a>
+      </div>
+      <div class="rows">
+        <a class="row" href="#"><div class="thumb shot" data-fs="confirm" data-n="3"></div><div class="row-text"><b>发布新文章</b><span>3 步 · 今天 10:24</span></div><span class="btn ghost icon sm"><i data-icon="ellipsis"></i></span></a>
+        <a class="row" href="#"><div class="thumb shot" data-fs="table" data-n="5"></div><div class="row-text"><b>配置导出目录</b><span>5 步 · 昨天 18:02</span></div><span class="btn ghost icon sm"><i data-icon="ellipsis"></i></span></a>
+        <a class="row" href="#"><div class="thumb shot" data-fs="title" data-n="1"></div><div class="row-text"><b>安装 Python 环境</b><span>12 步 · 12月10日</span></div><span class="btn ghost icon sm"><i data-icon="ellipsis"></i></span></a>
+        <a class="row" href="#"><div class="thumb shot" data-fs="publish" data-n="8"></div><div class="row-text"><b>填写报销单</b><span>8 步 · 12月8日</span></div><span class="btn ghost icon sm"><i data-icon="ellipsis"></i></span></a>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast done">
+    <i data-icon="circle-check"></i>
+    <div>
+      <b>教程已生成</b>
+      <span>3 步 · AI 文案 · guide.html</span>
+      <div class="toast-actions"><button class="btn outline xs">打开文件夹</button></div>
+    </div>
+  </div>
+
+  <div class="state-switch home-switch">预览状态：<button data-set="idle" class="on">待机</button><button data-set="rec">录制中</button><button data-set="done">导出完成</button></div>
+</div>
+<script src="assets/icons.js"></script>
+<script src="assets/preview.js"></script>
+</body>
+</html>

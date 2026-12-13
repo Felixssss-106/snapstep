@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>SnapStep 界面预览 · 方向 B 专注 · 步骤整理</title>
+<link rel="stylesheet" href="assets/base.css">
+<link rel="stylesheet" href="assets/b.css">
+</head>
+<body class="dir-b">
+<div class="artboard">
+  <div class="win editor">
+    <header class="titlebar">
+      <span class="logo" data-logo="idle"></span>
+      <span class="t">整理录制步骤 — 发布新文章</span>
+      <span class="sp"></span>
+      <div class="caption"><span data-icon="win-min"></span><span data-icon="win-max"></span><span class="close" data-icon="win-close"></span></div>
+    </header>
+    <div class="b-top">
+      <b>发布新文章</b>
+      <span class="chip">3 步</span>
+      <span class="chip"><i data-icon="clock"></i>今天 10:24 录制</span>
+      <span class="chip ai"><i data-icon="sparkles"></i>AI 文案已配置</span>
+      <span class="sp"></span>
+      <span class="hint">停止录制后自动进入，可随时跳过</span>
+    </div>
+    <div class="b-body">
+      <section class="b-canvas">
+        <div class="b-toolbar">
+          <button class="btn ghost sm"><i data-icon="image"></i>替换截图…</button>
+          <button class="btn ghost sm"><i data-icon="camera"></i>补拍截图</button>
+          <span class="sep"></span>
+          <span class="b-select">高斯模糊<i data-icon="down"></i></span>
+          <button class="btn primary sm"><i data-icon="blur"></i>打码选区</button>
+          <button class="btn ghost sm"><i data-icon="undo"></i>撤销</button>
+        </div>
+        <div class="b-stage">
+          <div class="b-img shot" data-fs="confirm" data-n="3" data-sel="29.4,45.2,18.8,5"></div>
+        </div>
+      </section>
+      <aside class="b-inspector">
+        <div><div class="field-label">步骤标题</div><div class="input focus">确认发布</div></div>
+        <div><div class="field-label">控件名称<span class="opt">自动识别，可修改</span></div><div class="input">确认发布 按钮</div></div>
+        <div><div class="field-label">步骤说明</div><div class="textarea">在弹出的确认框中核对内容，点击「确认发布」完成发布。</div></div>
+        <div><div class="field-label">输入内容</div><div class="b-typed"><i data-icon="keyboard"></i>文章已就绪，点击确认</div></div>
+        <div><div class="field-label">截图</div><div class="hint">1920 × 1080 · PNG · 界面稳定后截取</div></div>
+      </aside>
+    </div>
+    <div class="b-strip">
+      <div class="frame"><div class="shot" data-fs="title" data-n="1"></div><div class="frame-cap"><span class="num">1</span>填写文章标题</div></div>
+      <div class="frame"><div class="shot" data-fs="form" data-n="2"></div><div class="frame-cap"><span class="num">2</span>选择分类</div></div>
+      <div class="frame on"><div class="shot" data-fs="confirm" data-n="3"></div><div class="frame-cap"><span class="num">3</span>确认发布</div></div>
+      <div class="strip-actions">
+        <button class="btn ghost sm"><i data-icon="left"></i>前移</button>
+        <button class="btn ghost sm">后移<i data-icon="right"></i></button>
+        <button class="btn ghost sm" style="color:#FF8A80"><i data-icon="trash"></i>删除</button>
+      </div>
+    </div>
+    <footer class="b-foot">
+      <span class="status">修改完成后点击「完成并导出」。</span>
+      <button class="btn ghost">跳过整理</button>
+      <button class="btn primary"><i data-icon="export"></i>完成并导出</button>
+    </footer>
+  </div>
+</div>
+<script src="assets/preview.js"></script>
+</body>
+</html>

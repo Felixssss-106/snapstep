@@ -1,5 +1,8 @@
 name: Build
 
+permissions:
+  contents: read
+
 on:
   push:
     tags: ["v*"]
@@ -11,8 +14,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install
@@ -22,12 +25,16 @@ jobs:
       - name: Build exe
         run: pyinstaller snapstep.spec
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: SnapStep-windows
           path: dist/SnapStep.exe
+      - name: Prepare release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: python scripts/release_notes.py "${{ github.ref_name }}" --output release-notes.md
       - name: Attach to release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: dist/SnapStep.exe
+          body_path: release-notes.md

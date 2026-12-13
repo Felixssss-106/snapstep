@@ -93,7 +93,22 @@ def test_parse_json_rejects_garbage():
         AIWriter._parse_json("[1, 2, 3]")
 
 
-def test_validate_endpoint_blocks_metadata_and_bad_scheme():
+def test_validate_endpoint_blocks_metadata_and_bad_scheme(monkeypatch):
+    import snapstep.writer as writer_module
+
+    monkeypatch.setattr(
+        writer_module.socket,
+        "getaddrinfo",
+        lambda *_args: [
+            (
+                writer_module.socket.AF_INET,
+                writer_module.socket.SOCK_STREAM,
+                6,
+                "",
+                ("169.254.169.254", 0),
+            )
+        ],
+    )
     with pytest.raises(WriterError):
         validate_endpoint("ftp://example.com/v1")
     with pytest.raises(WriterError):
@@ -102,10 +117,40 @@ def test_validate_endpoint_blocks_metadata_and_bad_scheme():
         validate_endpoint("not a url")
 
 
-def test_validate_endpoint_allows_public_and_loopback():
+def test_validate_endpoint_allows_public_https_and_loopback(monkeypatch):
+    import socket
+
+    import snapstep.writer as writer_module
+
+    monkeypatch.setattr(
+        writer_module.socket,
+        "getaddrinfo",
+        lambda *_args: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("203.0.113.8", 0))],
+    )
     validate_endpoint("https://api.deepseek.com/v1")
+    monkeypatch.setattr(
+        writer_module.socket,
+        "getaddrinfo",
+        lambda *_args: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 0))],
+    )
     validate_endpoint("http://127.0.0.1:11434/v1")  # Ollama
     validate_endpoint("http://localhost:1234/v1")  # LM Studio
+
+
+def test_validate_endpoint_rejects_plaintext_remote_key_and_userinfo(monkeypatch):
+    import socket
+
+    import snapstep.writer as writer_module
+
+    monkeypatch.setattr(
+        writer_module.socket,
+        "getaddrinfo",
+        lambda *_args: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("203.0.113.8", 0))],
+    )
+    with pytest.raises(WriterError, match="HTTPS"):
+        validate_endpoint("http://api.example.com/v1")
+    with pytest.raises(WriterError, match="用户名或密码"):
+        validate_endpoint("https://user:pass@api.example.com/v1")
 
 
 def test_ai_writer_overlays_copy_on_success(monkeypatch):
@@ -153,12 +198,13 @@ def test_anthropic_protocol_uses_messages_api(monkeypatch):
         def __exit__(self, *args):
             return False
 
-        def read(self):
+        def read(self, _size=None):
             return json.dumps({"content": [{"type": "text", "text": "{}"}]}).encode()
 
     class FakeOpener:
         def open(self, request, timeout):
             seen["request"] = request
+            seen["body"] = json.loads(request.data.decode())
             seen["timeout"] = timeout
             return FakeResponse()
 
@@ -170,3 +216,58 @@ def test_anthropic_protocol_uses_messages_api(monkeypatch):
     assert seen["request"].full_url == "https://example.com/v1/messages"
     assert seen["request"].get_header("X-api-key") == "secret"
     assert seen["request"].get_header("Anthropic-version") == "2026-10-21"
+    # 2026-10-21 版本下温度参数会导致 400，Anthropic 请求体里不能出现
+    assert "temperature" not in seen["body"]
+
+
+def test_openai_protocol_still_sends_temperature(monkeypatch):
+    import json
+
+    import snapstep.writer as writer_module
+
+    seen = {}
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, _size=None):
+            return json.dumps({"choices": [{"message": {"content": "{}"}}]}).encode()
+
+    class FakeOpener:
+        def open(self, request, timeout):
+            seen["body"] = json.loads(request.data.decode())
+            return FakeResponse()
+
+    monkeypatch.setattr(writer_module, "validate_endpoint", lambda url: None)
+    monkeypatch.setattr(writer_module, "_OPENER", FakeOpener())
+    ai = AIWriter("https://example.com/v1", "secret", "model", protocol="openai")
+
+    assert ai._chat("{}") == "{}"
+    assert seen["body"]["temperature"] == 0.3
+
+
+def test_template_writer_describes_shortcuts_and_control_names():
+    session = Session(
+        steps=[
+            Step(index=1, action="left_click", control_name="保存"),
+            Step(index=2, action="shortcut", shortcut="Ctrl+Shift+P"),
+        ]
+    )
+    TemplateWriter("zh").write(session)
+    assert "「保存」" in session.steps[0].description
+    assert "Ctrl+Shift+P" in session.steps[1].description
+
+
+def test_apply_copy_falls_back_when_ai_reports_bad_shape(monkeypatch):
+    session = _demo_session()
+    writer = AIWriter("https://api.example.com/v1", "sk-test", "demo-model")
+
+    def fake_chat(self, message):  # noqa: ARG001
+        return '{"steps": "not-an-array"}'
+
+    monkeypatch.setattr(AIWriter, "_chat", fake_chat)
+    assert apply_copy(session, TemplateWriter("zh"), writer) == "template"

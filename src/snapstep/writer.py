@@ -18,7 +18,9 @@ import socket
 import urllib.error
 import urllib.request
 from datetime import datetime
+from urllib.parse import urlparse
 
+from .log import log_error
 from .models import Session, Step
 
 # 链路本地 / 云元数据段：任何情况下都不应成为 API 目标
@@ -45,11 +47,13 @@ _OPENER = urllib.request.build_opener(_NoRedirect)
 
 def validate_endpoint(base_url: str) -> None:
     """校验用户配置的 API 端点，不合法则抛 WriterError。"""
-    from urllib.parse import urlparse
-
     parsed = urlparse(base_url)
     if parsed.scheme not in ALLOWED_SCHEMES:
         raise WriterError(f"不支持的协议 {parsed.scheme!r}（仅允许 http/https）")
+    if parsed.username is not None or parsed.password is not None:
+        raise WriterError("Base URL 不能包含用户名或密码")
+    if parsed.query or parsed.fragment:
+        raise WriterError("Base URL 不能包含查询参数或锚点")
     host = parsed.hostname
     if not host:
         raise WriterError(f"无法从地址中解析主机名：{base_url}")
@@ -57,12 +61,16 @@ def validate_endpoint(base_url: str) -> None:
         infos = socket.getaddrinfo(host, None)
     except OSError as exc:
         raise WriterError(f"无法解析主机 {host}：{exc}") from exc
+    addresses = []
     for info in infos:
         ip = ipaddress.ip_address(info[4][0])
         if any(ip in net for net in BLOCKED_NETWORKS):
             raise WriterError(
                 f"目标地址 {ip} 属于链路本地/云元数据段，已阻止（防止密钥泄露）"
             )
+        addresses.append(ip)
+    if parsed.scheme == "http" and any(not ip.is_loopback for ip in addresses):
+        raise WriterError("远程 API 必须使用 HTTPS；http 仅允许本机回环地址")
 
 
 class TemplateWriter:
@@ -75,18 +83,23 @@ class TemplateWriter:
         first_window = next(
             (s.window_title for s in session.steps if s.window_title), ""
         )
+        narration = (session.narration or "").strip()
         if self.language == "en":
             session.title = session.title or f"Guide · {first_window or 'Recorded steps'}"
             session.intro = session.intro or (
                 f"A {len(session.steps)}-step guide recorded by SnapStep"
                 f" on {datetime.now():%Y-%m-%d}."
             )
+            if narration:
+                session.intro = f"{session.intro}\n\nNarration: {narration}"
         else:
             session.title = session.title or f"操作教程 · {first_window or '屏幕操作'}"
             session.intro = session.intro or (
                 f"共 {len(session.steps)} 个步骤，"
                 f"由 SnapStep 于 {datetime.now():%Y-%m-%d} 录制生成。"
             )
+            if narration:
+                session.intro = f"{session.intro}\n\n讲解：{narration}"
         for step in session.steps:
             self._fill_step(step)
 
@@ -114,8 +127,21 @@ class TemplateWriter:
                 "press_down": "press the Down arrow",
                 "press_left": "press the Left arrow",
                 "press_right": "press the Right arrow",
+                "press_delete": "press Delete",
+                "press_home": "press Home",
+                "press_end": "press End",
+                "press_page_up": "press Page Up",
+                "press_page_down": "press Page Down",
+                "press_key": f"press {step.shortcut or 'a function key'}",
+                "shortcut": f"press {step.shortcut or 'a keyboard shortcut'}",
+                "note": "record a note",
             }
-            parts.append(action_labels.get(step.action, "click the target"))
+            action_text = action_labels.get(step.action, "click the target")
+            if step.control_name and step.action in {
+                "left_click", "right_click", "middle_click", "drag", "click"
+            }:
+                action_text = f'{action_text} "{step.control_name}"'
+            parts.append(action_text)
             typed = step.typed_text()
             if typed:
                 parts.append(f'and type "{typed}"')
@@ -142,8 +168,21 @@ class TemplateWriter:
                 "press_down": "按下方向键",
                 "press_left": "按左方向键",
                 "press_right": "按右方向键",
+                "press_delete": "按 Delete",
+                "press_home": "按 Home",
+                "press_end": "按 End",
+                "press_page_up": "按 Page Up",
+                "press_page_down": "按 Page Down",
+                "press_key": f"按 {step.shortcut or '功能键'}",
+                "shortcut": f"按快捷键 {step.shortcut or ''}".rstrip(),
+                "note": "记录备注",
             }
-            parts.append(action_labels.get(step.action, "点击目标位置"))
+            action_text = action_labels.get(step.action, "点击目标位置")
+            if step.control_name and step.action in {
+                "left_click", "right_click", "middle_click", "drag", "click"
+            }:
+                action_text = f"{action_text}「{step.control_name}」"
+            parts.append(action_text)
             typed = step.typed_text()
             if typed:
                 parts.append(f"输入「{typed}」")
@@ -157,7 +196,7 @@ class AIWriter:
 
     SYSTEM_PROMPT_ZH = (
         "你是软件操作教程的写手。用户会给出一段屏幕操作记录"
-        "（每步含窗口标题、输入内容、点击位置比例）。"
+        "（每步含窗口标题、控件名、快捷键、输入内容和点击位置比例）。"
         "请输出严格的 JSON，不要输出其它任何文字：\n"
         '{"title": "整篇教程标题", "intro": "一句话说明这篇教程做什么",'
         ' "steps": [{"title": "步骤小标题(祈使句,10字内)",'
@@ -168,7 +207,8 @@ class AIWriter:
     )
     SYSTEM_PROMPT_EN = (
         "You write software how-to documentation. The user gives a record of"
-        " screen actions (each step: window title, typed text, click position"
+        " screen actions (each step: window title, control name, shortcut,"
+        " typed text, click position"
         " as a fraction of the screen). Reply with STRICT JSON only:\n"
         '{"title": "Guide title", "intro": "One sentence about this guide",'
         ' "steps": [{"title": "Imperative step title (<8 words)",'
@@ -196,7 +236,9 @@ class AIWriter:
     def write(self, session: Session) -> None:
         payload = self._chat(self._build_user_message(session))
         data = self._parse_json(payload)
-        steps = data.get("steps") or []
+        steps = data.get("steps")
+        if not isinstance(steps, list):
+            raise WriterError("AI 返回的 steps 不是数组")
         if session.title is None:
             session.title = data.get("title") or None
         if session.intro is None:
@@ -223,6 +265,9 @@ class AIWriter:
                 "typed": typed or None,
                 "password_typed": step.has_secret() or None,
                 "click": f"({step.rel_x:.0%}, {step.rel_y:.0%}) of screen",
+                "shortcut": step.shortcut,
+                "control_name": step.control_name,
+                "control_type": step.control_type,
             }
             if step.drag_end_x is not None and step.drag_end_y is not None:
                 end_x = (step.drag_end_x - step.monitor_left) / max(
@@ -233,10 +278,13 @@ class AIWriter:
                 )
                 item["drag_to"] = f"({end_x:.0%}, {end_y:.0%}) of screen"
             items.append({k: v for k, v in item.items() if v is not None})
-        return json.dumps(
-            {"total_steps": len(session.steps), "actions": items},
-            ensure_ascii=False,
-        )
+        payload: dict[str, object] = {
+            "total_steps": len(session.steps),
+            "actions": items,
+        }
+        if session.narration:
+            payload["narration"] = session.narration
+        return json.dumps(payload, ensure_ascii=False)
 
     def _chat(self, user_message: str) -> str:
         validate_endpoint(self.base_url)
@@ -250,7 +298,7 @@ class AIWriter:
                 {
                     "model": self.model,
                     "max_tokens": 2048,
-                    "temperature": 0.3,
+                    # anthropic-version 2026-10-21 起采样参数会直接 400
                     "system": self._system_prompt(),
                     "messages": [{"role": "user", "content": user_message}],
                 }
@@ -276,29 +324,39 @@ class AIWriter:
                 "Content-Type": "application/json",
                 "Authorization": f"Bearer {self.api_key}",
             }
-        request = urllib.request.Request(
-            url,
-            data=body,
-            headers=headers,
-        )
+        raw = self._post(url, body, headers)
         try:
-            with _OPENER.open(request, timeout=90) as resp:
-                payload = json.loads(resp.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", "replace")[:300]
-            raise WriterError(f"API 返回 {exc.code}：{detail}") from exc
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            raise WriterError(f"无法连接 {self.base_url}：{exc}") from exc
-        try:
-            if self.protocol == "anthropic":
+            payload = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise WriterError(f"API 响应不是有效 JSON：{exc}") from exc
+        if self.protocol == "anthropic":
+            try:
                 return "\n".join(
                     block["text"]
                     for block in payload["content"]
                     if block.get("type") == "text"
                 )
+            except (KeyError, IndexError, TypeError) as exc:
+                raise WriterError(f"API 响应格式异常：{payload}") from exc
+        try:
             return payload["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:
             raise WriterError(f"API 响应格式异常：{payload}") from exc
+
+    def _post(self, url: str, body: bytes, headers: dict[str, str]) -> bytes:
+        """发送请求并返回原始响应字节；错误统一包装为 WriterError。"""
+        request = urllib.request.Request(url, data=body, headers=headers)
+        try:
+            with _OPENER.open(request, timeout=30) as resp:
+                raw = resp.read(4 * 1024 * 1024 + 1)
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", "replace")[:300]
+            raise WriterError(f"API 返回 {exc.code}：{detail}") from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise WriterError(f"无法连接 {self.base_url}：{exc}") from exc
+        if len(raw) > 4 * 1024 * 1024:
+            raise WriterError("API 响应过大，已停止读取")
+        return raw
 
     def _system_prompt(self) -> str:
         return self.SYSTEM_PROMPT_ZH if self.language == "zh" else self.SYSTEM_PROMPT_EN
@@ -336,5 +394,7 @@ def apply_copy(
             return "ai"
         except WriterError:
             pass  # 网络失败、JSON 异常等：整体退回本地模板
+        except Exception as exc:
+            log_error(f"AI copy generation failed unexpectedly: {exc}")
     base_writer.write(session)
     return "template"

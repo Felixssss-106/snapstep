@@ -75,12 +75,20 @@ _SIMILARITY_SIZE = (96, 54)
 
 def mean_diff(a: Path | Image.Image, b: Path | Image.Image) -> float:
     """两张截图的平均像素差（0~255），越小越相似。"""
-    pa = a if isinstance(a, Image.Image) else Image.open(a)
-    pb = b if isinstance(b, Image.Image) else Image.open(b)
-    ga = pa.convert("L").resize(_SIMILARITY_SIZE)
-    gb = pb.convert("L").resize(_SIMILARITY_SIZE)
-    da = list(ga.getdata())
-    db = list(gb.getdata())
+    def pixels(source: Path | Image.Image) -> list[int]:
+        if isinstance(source, Image.Image):
+            gray = source.convert("L").resize(_SIMILARITY_SIZE)
+            if hasattr(gray, "get_flattened_data"):
+                return list(gray.get_flattened_data())
+            return list(gray.getdata())
+        with Image.open(source) as opened:
+            gray = opened.convert("L").resize(_SIMILARITY_SIZE)
+            if hasattr(gray, "get_flattened_data"):
+                return list(gray.get_flattened_data())
+            return list(gray.getdata())
+
+    da = pixels(a)
+    db = pixels(b)
     total = sum(abs(x - y) for x, y in zip(da, db, strict=True))
     return total / len(da)
 

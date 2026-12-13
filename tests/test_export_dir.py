@@ -61,3 +61,19 @@ def test_generate_and_export_uses_custom_dir(tmp_path):
     assert (target / "guide.md").exists()
     for p in paths:
         assert str(p).startswith(str(target))
+
+
+def test_repeated_exports_do_not_overwrite_previous_directory(tmp_path):
+    session = _build_demo_session()
+    session.created_at = "2026-09-12T10:34:20"
+    session_dir = tmp_path / "sess"
+    _render_demo_screenshots(session, session_dir)
+    cfg = Config()
+    cfg.export.dir = str(tmp_path / "outbox")
+
+    target1 = resolve_export_dir(cfg, session_dir, session)
+    target1.mkdir(parents=True)
+    target2 = resolve_export_dir(cfg, session_dir, session)
+
+    assert target1.name == "SnapStep-20260912-103420"
+    assert target2.name == "SnapStep-20260912-103420-2"

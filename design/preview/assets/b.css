@@ -1,0 +1,107 @@
+/* 方向 B · 专注：不做主窗口，把「悬浮胶囊 + 托盘菜单 + 整理窗口」做扎实。深色，红色只给录制 */
+.dir-b{
+  --stage:linear-gradient(135deg,#2B3A5C 0%,#1C2332 55%,#131824 100%);
+  --surface:#171A20; --surface-2:#1E222A; --surface-3:#272C36;
+  --line:#2A2F3A; --line-strong:#39404D;
+  --ink:#E8EBF0; --ink-2:#C5CAD3; --muted:#8A93A3; --faint:#5F6878;
+  --primary:#4C8DFF; --primary-weak:#1B2A47;
+  --ok:#3DD68C; --warn:#F2C94C;
+  --titlebar:#12151A; --input-bg:#1E222A; --seg-bg:#232831; --chip-bg:#232831;
+}
+.dir-b .win{box-shadow:0 0 0 1px rgba(255,255,255,.07),0 30px 80px rgba(0,0,0,.6)}
+.dir-b .titlebar{background:var(--titlebar)}
+.dir-b .btn.ghost{background:var(--surface-2);border-color:var(--line-strong);color:var(--ink-2)}
+.dir-b .btn.primary{background:var(--primary)}
+.dir-b .input,.dir-b .textarea{background:var(--input-bg);border-color:var(--line-strong)}
+.dir-b .input.focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-weak)}
+.dir-b .opt{color:var(--faint)}
+.dir-b .hint{color:var(--muted)}
+
+/* 桌面场景 */
+.scene-label{position:absolute;font-size:11.5px;letter-spacing:.06em;color:rgba(255,255,255,.45)}
+.bgwin{position:absolute;left:500px;top:130px;width:740px;border-radius:10px;overflow:hidden;background:#fff;
+  box-shadow:0 0 0 1px rgba(255,255,255,.08),0 24px 60px rgba(0,0,0,.45)}
+.bgwin-bar{height:36px;display:flex;align-items:center;gap:8px;padding:0 12px;background:#20242C;color:#C5CAD3;font-size:12.5px}
+.bgwin-bar i{width:10px;height:10px;border-radius:50%;background:#3A404C}
+.bgwin-bar span{margin-left:6px}
+.bgwin-bar .caption{margin-left:auto;height:36px}
+.bgwin-bar .caption span{width:40px}
+.bgwin .shot .fs{border-radius:0;box-shadow:none}
+.cursor{position:absolute;width:22px;height:22px;z-index:9}
+.cursor svg{width:100%;height:100%;display:block}
+.taskbar{position:absolute;left:0;right:0;bottom:0;height:48px;background:rgba(18,21,26,.94);
+  border-top:1px solid rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center;gap:6px}
+.taskbar i{width:36px;height:36px;border-radius:7px;background:rgba(255,255,255,.07)}
+.taskbar .tb-app{display:grid;place-items:center;background:rgba(255,255,255,.12);position:relative}
+.taskbar .tb-app::after{content:"";position:absolute;bottom:2px;left:50%;width:14px;height:3px;margin-left:-7px;border-radius:2px;background:#4C8DFF}
+.taskbar .logo{width:22px;height:22px;border-radius:5px;overflow:hidden}
+.taskbar .tb-clock{position:absolute;right:16px;top:7px;text-align:right;font-size:11.5px;line-height:1.35;color:#C5CAD3}
+
+/* 录制胶囊 */
+.cap{position:absolute;display:flex;align-items:center;height:48px;padding:0 6px 0 16px;border-radius:24px;background:#12151A;
+  border:1px solid #2C313C;box-shadow:0 12px 34px rgba(0,0,0,.5);color:var(--ink);white-space:nowrap;z-index:10}
+.cap-dot{width:10px;height:10px;border-radius:50%;background:var(--rec);box-shadow:0 0 0 4px rgba(245,63,63,.22);margin-right:9px}
+.cap-time{font-family:var(--mono);font-size:15px;font-weight:600;margin-right:12px}
+.cap-count{font-size:13px;color:var(--muted);margin-right:8px}
+.cap-count b{color:var(--ink);font-weight:600}
+.cap-sep{width:1px;height:22px;background:var(--line-strong);margin:0 6px}
+.cap-btn{height:36px;padding:0 12px;border-radius:18px;display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-2)}
+.cap-btn i{font-size:15px}
+.cap-btn.on{background:var(--surface-3);color:#fff}
+.cap-btn.stop{background:var(--rec);color:#fff;padding:0 14px}
+.cap.paused .cap-dot{background:#8A93A3;box-shadow:0 0 0 4px rgba(138,147,163,.2)}
+.cap-state{font-size:13px;font-weight:600;color:#C5CAD3;margin-right:10px}
+.cap-note{position:absolute;width:400px;background:#1E222A;border:1px solid #333945;border-radius:12px;padding:14px;z-index:10;
+  box-shadow:0 18px 50px rgba(0,0,0,.55)}
+.cap-note b{display:block;font-size:13.5px;margin-bottom:8px}
+.cap-note .textarea{height:64px;font-size:13.5px}
+.cap-note p{font-size:12px;color:var(--muted);margin:8px 0 10px}
+.cap-note .row{display:flex;justify-content:flex-end;gap:8px}
+
+/* 托盘菜单 */
+.tmenu{position:absolute;right:12px;bottom:58px;width:276px;background:#1E222A;border:1px solid #333945;border-radius:10px;padding:6px;
+  box-shadow:0 18px 50px rgba(0,0,0,.55);font-size:13.5px;z-index:12}
+.tm-head{display:flex;gap:10px;align-items:center;padding:8px 10px 10px}
+.tm-head .logo{width:30px;height:30px;border-radius:7px;overflow:hidden;flex:none}
+.tm-head b{display:block;font-size:13.5px}
+.tm-head span{font-size:12px;color:var(--muted)}
+.tm-sep{height:1px;background:var(--line);margin:5px 4px}
+.tm-item{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:6px;color:var(--ink-2)}
+.tm-item i{font-size:16px;color:var(--muted)}
+.tm-item kbd{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--faint)}
+.tm-item.hot{background:var(--rec);color:#fff}
+.tm-item.hot i,.tm-item.hot kbd{color:#fff}
+.tm-update{display:flex;gap:8px;align-items:center;padding:6px 10px;font-size:12.5px;color:var(--warn)}
+.tm-update i{font-size:15px}
+.tm-update a{text-decoration:underline;text-underline-offset:2px}
+
+/* B2 整理窗口（胶片条） */
+.dir-b .editor{left:40px;top:30px;width:1200px;height:740px}
+.b-top{height:52px;flex:none;display:flex;align-items:center;gap:8px;padding:0 18px;border-bottom:1px solid var(--line)}
+.b-top b{font-size:15px;font-weight:600;margin-right:6px}
+.b-top .chip.ai{background:var(--primary-weak);color:#8FB6FF}
+.b-top .sp{flex:1}
+.b-body{flex:1;display:flex;min-height:0}
+.b-canvas{flex:1;min-width:0;display:flex;flex-direction:column}
+.b-toolbar{height:50px;flex:none;display:flex;align-items:center;gap:8px;padding:0 16px;border-bottom:1px solid var(--line)}
+.b-toolbar .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+.b-select{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 10px;border-radius:7px;border:1px solid var(--line-strong);
+  background:var(--surface-2);font-size:13px;color:var(--ink-2);white-space:nowrap}
+.b-select i{font-size:12px;color:var(--muted)}
+.b-stage{flex:1;min-height:0;background:#0D0F13;display:flex;align-items:center;justify-content:center;padding:18px}
+.b-img{width:100%;max-width:640px}
+.b-inspector{width:330px;flex:none;border-left:1px solid var(--line);padding:16px 18px;display:flex;flex-direction:column;gap:14px;background:var(--surface)}
+.b-inspector .field-label{color:var(--ink-2)}
+.b-typed{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:8px;background:var(--surface-2);
+  border:1px solid var(--line);font-family:var(--mono);font-size:13px;color:var(--ink-2)}
+.b-typed i{font-size:15px;color:var(--muted)}
+.b-strip{height:128px;flex:none;border-top:1px solid var(--line);background:var(--titlebar);display:flex;align-items:center;gap:12px;padding:0 18px}
+.frame{width:150px;flex:none}
+.frame .shot{border-radius:6px;overflow:hidden;border:2px solid transparent}
+.frame.on .shot{border-color:var(--primary)}
+.frame-cap{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--muted);white-space:nowrap}
+.frame-cap .num{width:18px;height:18px;font-size:11px}
+.frame.on .frame-cap{color:var(--ink)}
+.strip-actions{margin-left:auto;display:flex;gap:6px}
+.b-foot{height:60px;flex:none;display:flex;align-items:center;gap:10px;padding:0 18px;border-top:1px solid var(--line);background:var(--titlebar)}
+.b-foot .status{flex:1;font-size:13px;color:var(--muted)}

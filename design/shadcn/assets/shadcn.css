@@ -1,0 +1,207 @@
+/* SnapStep × shadcn/ui（Nova 预设）设计令牌与组件。
+   数值取自 shadcn-ui/ui 仓库：apps/v4/registry/themes.ts（neutral 主题）
+   与 apps/v4/registry/styles/style-nova.css（Nova 风格的组件规范）。
+   这是 HTML 预览用的等价 CSS，不是 Tailwind。 */
+:root{
+  --radius:.625rem;
+  --background:oklch(1 0 0);
+  --foreground:oklch(.145 0 0);
+  --card:oklch(1 0 0);
+  --card-foreground:oklch(.145 0 0);
+  --popover:oklch(1 0 0);
+  --popover-foreground:oklch(.145 0 0);
+  --primary:oklch(.205 0 0);
+  --primary-foreground:oklch(.985 0 0);
+  --secondary:oklch(.97 0 0);
+  --secondary-foreground:oklch(.205 0 0);
+  --muted:oklch(.97 0 0);
+  --muted-foreground:oklch(.556 0 0);
+  --accent:oklch(.97 0 0);
+  --accent-foreground:oklch(.205 0 0);
+  --destructive:oklch(.577 .245 27.325);
+  --border:oklch(.922 0 0);
+  --input:oklch(.922 0 0);
+  --ring:oklch(.708 0 0);
+  --rec:#F53F3F;                                  /* SnapStep 录制红，与图标、导出模板一致 */
+  --stage:linear-gradient(180deg,#ECEDF0,#DDE0E5);
+  --wall:linear-gradient(135deg,#E7E9ED 0%,#D3D7DE 100%);
+  --taskbar:rgba(250,250,250,.92);
+  --tb-icon:rgba(0,0,0,.06);
+  --font-sans:"Geist","Inter","Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+  --font-mono:"Geist Mono","Cascadia Mono",Consolas,monospace;
+  --r-sm:calc(var(--radius)*.6);--r-md:calc(var(--radius)*.8);--r-lg:var(--radius);--r-xl:calc(var(--radius)*1.4);--r-2xl:calc(var(--radius)*1.8);
+  --shadow-xs:0 1px 2px 0 rgb(0 0 0/.05);
+  --shadow-sm:0 1px 3px 0 rgb(0 0 0/.1),0 1px 2px -1px rgb(0 0 0/.1);
+  --shadow-md:0 4px 6px -1px rgb(0 0 0/.1),0 2px 4px -2px rgb(0 0 0/.1);
+  --shadow-lg:0 10px 15px -3px rgb(0 0 0/.1),0 4px 6px -4px rgb(0 0 0/.1);
+  --hairline:color-mix(in oklab,var(--foreground) 10%,transparent);
+}
+.dark{
+  --background:oklch(.145 0 0);
+  --foreground:oklch(.985 0 0);
+  --card:oklch(.205 0 0);
+  --card-foreground:oklch(.985 0 0);
+  --popover:oklch(.205 0 0);
+  --popover-foreground:oklch(.985 0 0);
+  --primary:oklch(.922 0 0);
+  --primary-foreground:oklch(.205 0 0);
+  --secondary:oklch(.269 0 0);
+  --secondary-foreground:oklch(.985 0 0);
+  --muted:oklch(.269 0 0);
+  --muted-foreground:oklch(.708 0 0);
+  --accent:oklch(.269 0 0);
+  --accent-foreground:oklch(.985 0 0);
+  --destructive:oklch(.704 .191 22.216);
+  --border:oklch(1 0 0/10%);
+  --input:oklch(1 0 0/15%);
+  --ring:oklch(.556 0 0);
+  --stage:linear-gradient(180deg,#1B1C1F,#111214);
+  --wall:linear-gradient(135deg,#25262A 0%,#141517 100%);
+  --taskbar:rgba(23,23,23,.94);
+  --tb-icon:rgba(255,255,255,.08);
+  --shadow-sm:0 1px 3px 0 rgb(0 0 0/.4),0 1px 2px -1px rgb(0 0 0/.4);
+  --shadow-md:0 4px 6px -1px rgb(0 0 0/.45),0 2px 4px -2px rgb(0 0 0/.45);
+  --shadow-lg:0 10px 15px -3px rgb(0 0 0/.5),0 4px 6px -4px rgb(0 0 0/.5);
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:var(--font-sans);font-size:14px;line-height:1.5;color:var(--foreground);background:var(--stage);
+  overflow:hidden;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+ul,ol{margin:0;padding:0;list-style:none}
+h1,h2,h3,p{margin:0}
+a{color:inherit;text-decoration:none}
+i[data-icon]{display:inline-flex;width:16px;height:16px;flex:none}
+i[data-icon] svg{width:100%;height:100%;display:block}
+.sp{flex:1}
+.hint{font-size:12px;color:var(--muted-foreground)}
+.link{font-size:14px;color:var(--muted-foreground)}
+.link:hover{color:var(--foreground)}
+.artboard{position:relative;width:1280px;height:800px;overflow:hidden;background:var(--stage)}
+
+/* Button：rounded-lg；default h-8 / sm h-7 / xs h-6 / lg h-9 */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 10px;border-radius:var(--r-lg);
+  border:1px solid transparent;font-size:14px;font-weight:500;line-height:20px;white-space:nowrap}
+.btn.primary{background:var(--primary);color:var(--primary-foreground)}
+.btn.primary:hover{background:color-mix(in oklab,var(--primary) 80%,transparent)}
+.btn.outline{border-color:var(--border);background:var(--background)}
+.btn.outline:hover,.btn.ghost:hover{background:var(--muted)}
+.btn.secondary{background:var(--secondary);color:var(--secondary-foreground)}
+.btn.ghost{color:var(--foreground)}
+.btn.destructive{background:color-mix(in oklab,var(--destructive) 10%,transparent);color:var(--destructive)}
+.btn.destructive:hover{background:color-mix(in oklab,var(--destructive) 20%,transparent)}
+.btn.lg{height:36px}
+.btn.sm{height:28px;padding:0 10px;font-size:12.8px;gap:4px}
+.btn.xs{height:24px;padding:0 8px;font-size:12px;gap:4px;border-radius:min(var(--r-md),10px)}
+.btn.sm i[data-icon]{width:14px;height:14px}
+.btn.xs i[data-icon]{width:12px;height:12px}
+.btn.icon{width:32px;padding:0}
+.btn.icon.sm{width:28px}
+.btn.icon.xs{width:24px}
+.btn[disabled]{opacity:.5}
+.btn.danger-text{color:var(--destructive)}
+
+/* Input / Textarea / Select：h-8 rounded-lg，聚焦时 3px ring */
+.input,.select,.textarea{width:100%;border:1px solid var(--input);border-radius:var(--r-lg);background:transparent;
+  padding:0 10px;height:32px;font-size:14px;color:var(--foreground)}
+.textarea{height:auto;padding:8px 10px;line-height:20px;resize:none}
+.input.focus,.textarea.focus,.select.focus{border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in oklab,var(--ring) 50%,transparent)}
+.input.readonly{color:var(--muted-foreground)}
+.select{display:inline-flex;align-items:center;gap:6px;width:auto;white-space:nowrap}
+.select i[data-icon]{margin-left:auto;color:var(--muted-foreground)}
+.select.sm{height:28px;font-size:12.8px}
+.input-group{display:flex;align-items:center;height:32px;border:1px solid var(--input);border-radius:var(--r-lg);width:260px}
+.input-group .input{border:0;height:100%;flex:1;min-width:0}
+.input-group .addon{display:flex;padding-right:4px}
+
+/* Switch：32 × 18.4，滑块 16 */
+.switch{width:32px;height:18.4px;border-radius:999px;background:var(--input);position:relative;flex:none}
+.switch::after{content:"";position:absolute;top:1.2px;left:1px;width:16px;height:16px;border-radius:50%;background:var(--background);box-shadow:var(--shadow-xs)}
+.switch.on{background:var(--primary)}
+.switch.on::after{left:15px}
+.dark .switch::after{background:var(--foreground)}
+.dark .switch.on::after{background:var(--primary-foreground)}
+
+/* Tabs：h-8，p-3px，激活项 bg-background + shadow-sm */
+.tabs{display:inline-flex;height:32px;padding:3px;border-radius:var(--r-lg);background:var(--muted)}
+.tabs span{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:var(--r-md);font-size:14px;font-weight:500;
+  color:var(--muted-foreground);cursor:pointer;white-space:nowrap}
+.tabs span.on{background:var(--background);color:var(--foreground);box-shadow:var(--shadow-sm)}
+
+/* Badge / Kbd */
+.badge{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap}
+.badge.secondary{background:var(--secondary);color:var(--secondary-foreground)}
+.badge.outline{border:1px solid var(--border)}
+.badge.destructive{background:color-mix(in oklab,var(--destructive) 10%,transparent);color:var(--destructive)}
+.kbd{display:inline-flex;align-items:center;justify-content:center;height:20px;min-width:20px;padding:0 4px;border-radius:var(--r-sm);
+  background:var(--muted);color:var(--muted-foreground);font-size:12px;font-weight:500;line-height:16px}
+.kbd-group{display:inline-flex;gap:4px}
+
+/* Card：rounded-xl，1px 细环，无阴影 */
+.card{border-radius:var(--r-xl);background:var(--card);color:var(--card-foreground);box-shadow:0 0 0 1px var(--hairline);
+  padding:16px;display:flex;flex-direction:column;gap:16px}
+
+/* Dropdown Menu：rounded-lg p-1 shadow-md + 细环；条目 rounded-md px-1.5 py-1 */
+.menu{min-width:128px;border-radius:var(--r-lg);background:var(--popover);color:var(--popover-foreground);padding:4px;
+  box-shadow:var(--shadow-md),0 0 0 1px var(--hairline)}
+.menu-label{padding:4px 6px;font-size:12px;font-weight:500;color:var(--muted-foreground)}
+.menu-item{display:flex;align-items:center;gap:6px;height:28px;padding:0 6px;border-radius:var(--r-md);font-size:14px;white-space:nowrap}
+.menu-item:hover{background:var(--accent)}
+.menu-item .shortcut{margin-left:auto;padding-left:16px;font-size:12px;letter-spacing:.1em;color:var(--muted-foreground)}
+.menu-sep{height:1px;background:var(--border);margin:4px -4px}
+.menu-note{display:flex;align-items:center;gap:6px;padding:4px 6px;font-size:12px;color:var(--muted-foreground)}
+.menu-note a{color:var(--foreground);text-decoration:underline;text-underline-offset:2px}
+
+/* Dialog：rounded-xl p-4，遮罩 bg-black/10 + 轻微模糊，页脚 muted/50 + 顶边线 */
+.overlay{position:absolute;inset:0;background:rgb(0 0 0/.1);backdrop-filter:blur(2px);z-index:30}
+.dialog{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:560px;background:var(--popover);color:var(--popover-foreground);
+  border-radius:var(--r-xl);box-shadow:var(--shadow-lg),0 0 0 1px var(--hairline);padding:16px;display:flex;flex-direction:column;gap:16px;z-index:31}
+.dialog-close{position:absolute;top:8px;right:8px}
+.dialog-title{font-size:16px;font-weight:500;line-height:20px}
+.dialog-desc{font-size:14px;color:var(--muted-foreground);margin-top:4px}
+.dialog-footer{margin:0 -16px -16px;padding:16px;background:color-mix(in oklab,var(--muted) 50%,transparent);
+  border-top:1px solid var(--border);border-radius:0 0 var(--r-xl) var(--r-xl);display:flex;justify-content:flex-end;gap:8px}
+
+/* Field */
+.field{display:flex;flex-direction:column;gap:8px;min-width:0}
+.field-content{display:flex;flex-direction:column;gap:2px;min-width:0}
+.field-label{font-size:14px;font-weight:500;line-height:20px}
+.field-desc{font-size:14px;color:var(--muted-foreground);line-height:1.5}
+.field-row{display:flex;align-items:center;gap:24px;padding:8px 0}
+.field-row .field-content{flex:1}
+.field-row .ctl{display:flex;align-items:center;gap:8px;flex:none}
+.unit{font-size:14px;color:var(--muted-foreground)}
+
+/* Alert / Popover / Toast / Separator */
+.alert{display:grid;grid-template-columns:auto 1fr;gap:0 8px;border:1px solid var(--border);border-radius:var(--r-lg);padding:8px 10px;font-size:14px}
+.alert i[data-icon]{margin-top:3px}
+.alert b{font-weight:500}
+.alert span{color:var(--muted-foreground)}
+.popover{border-radius:var(--r-lg);background:var(--popover);color:var(--popover-foreground);padding:10px;
+  box-shadow:var(--shadow-md),0 0 0 1px var(--hairline);display:flex;flex-direction:column;gap:10px;font-size:14px}
+.toast{width:356px;border-radius:var(--radius);background:var(--popover);color:var(--popover-foreground);border:1px solid var(--border);
+  box-shadow:0 4px 12px rgb(0 0 0/.1);padding:16px;display:flex;gap:12px;align-items:flex-start;font-size:13px;line-height:18px}
+.toast i[data-icon]{margin-top:1px}
+.toast b{display:block;font-weight:500}
+.toast span{display:block;color:var(--muted-foreground);margin-top:2px}
+.toast .toast-actions{display:flex;gap:8px;margin-top:10px}
+.sep-v{width:1px;height:16px;background:var(--border);flex:none}
+
+/* 窗口外壳（Windows 桌面应用） */
+.win{position:absolute;display:flex;flex-direction:column;background:var(--background);border-radius:10px;overflow:hidden;
+  box-shadow:0 0 0 1px color-mix(in oklab,var(--foreground) 12%,transparent),0 24px 48px -12px rgb(0 0 0/.28)}
+.titlebar{height:40px;flex:none;display:flex;align-items:center;gap:10px;padding-left:14px;border-bottom:1px solid var(--border)}
+.titlebar .logo{width:18px;height:18px;border-radius:4px;overflow:hidden;flex:none}
+.titlebar .logo svg{display:block;width:100%;height:100%}
+.titlebar .t{font-size:13px;font-weight:500}
+.caption{display:flex;height:100%;margin-left:auto}
+.caption span{width:46px;display:grid;place-items:center;color:var(--foreground)}
+.caption span:hover{background:var(--muted)}
+.caption span.close:hover{background:#E81123;color:#fff}
+.caption i[data-icon]{width:10px;height:10px}
+
+/* 预览用的状态切换（不属于软件界面） */
+.state-switch{position:absolute;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted-foreground);z-index:40}
+.state-switch button{padding:3px 10px;border-radius:999px;background:var(--background);box-shadow:0 0 0 1px var(--border);font-size:12px;color:var(--muted-foreground)}
+.state-switch button.on{background:var(--primary);color:var(--primary-foreground);box-shadow:none}

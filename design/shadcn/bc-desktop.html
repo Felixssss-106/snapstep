@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>SnapStep 界面预览 · 融合流程 · 托盘与胶囊</title>
+<link rel="stylesheet" href="assets/shadcn.css">
+<link rel="stylesheet" href="assets/screens.css">
+</head>
+<body class="desk bc" data-state="rec">
+<div class="artboard">
+  <div class="scene-label rec-only" style="left:24px;top:22px">胶囊的其他状态</div>
+  <div class="cap paused rec-only" style="left:24px;top:46px">
+    <span class="cap-dot"></span><span class="cap-state">已暂停</span><span class="cap-time">02:14</span><span class="cap-count">7 步</span>
+    <span class="sep-v"></span>
+    <button class="btn ghost icon sm" title="继续录制（Ctrl+Alt+P）"><i data-icon="play"></i></button><button class="btn ghost icon sm" title="添加备注（Ctrl+Alt+N）"><i data-icon="message-square-plus"></i></button><button class="btn destructive icon sm" title="停止录制（Ctrl+Alt+S）"><i data-icon="square"></i></button>
+  </div>
+  <div class="popover cap-note rec-only" style="left:24px;top:98px">
+    <b>添加备注</b>
+    <div class="textarea">备注会作为独立步骤插入教程。</div>
+    <p>输入期间录制自动暂停，关闭后继续。</p>
+    <div class="row"><button class="btn ghost sm">取消</button><button class="btn primary sm">添加</button></div>
+  </div>
+
+  <div class="cap rec-only" style="right:16px;top:16px">
+    <span class="cap-dot"></span><span class="cap-time">02:14</span><span class="cap-count">7 步</span>
+    <span class="sep-v"></span>
+    <button class="btn ghost icon sm" title="暂停录制（Ctrl+Alt+P）"><i data-icon="pause"></i></button><button class="btn ghost icon sm" title="添加备注（Ctrl+Alt+N）"><i data-icon="message-square-plus"></i></button><button class="btn destructive icon sm" title="停止录制（Ctrl+Alt+S）"><i data-icon="square"></i></button>
+  </div>
+
+  <div class="bgwin">
+    <div class="bgwin-bar"><i></i><i></i><i></i><span>发布新文章 - 后台管理</span><div class="caption"><span><i data-icon="win-min"></i></span><span><i data-icon="win-max"></i></span><span class="close"><i data-icon="win-close"></i></span></div></div>
+    <div class="shot rec-only" data-fs="title" data-n="7"></div>
+    <div class="shot idle-only" data-fs="form"></div>
+    <div class="shot done-only" data-fs="table"></div>
+    <i data-icon="mouse-pointer" class="cursor rec-only" style="left:487px;top:90px"></i>
+  </div>
+
+  <div class="bc-traybox not-done">
+    <div class="menu">
+      <div class="menu-label rec-only">SnapStep · 正在录制 02:14</div>
+      <div class="menu-label idle-only">SnapStep</div>
+      <div class="menu-sep"></div>
+      <div class="menu-item rec-only"><i data-icon="square"></i>停止录制<span class="shortcut">Ctrl+Alt+S</span></div>
+      <div class="menu-item idle-only"><span class="rec-dot" style="width:10px;height:10px;margin:0 3px"></span>开始录制<span class="shortcut">Ctrl+Alt+S</span></div>
+      <div class="menu-item rec-only"><i data-icon="pause"></i>暂停录制<span class="shortcut">Ctrl+Alt+P</span></div>
+      <div class="menu-item rec-only"><i data-icon="message-square-plus"></i>添加备注…<span class="shortcut">Ctrl+Alt+N</span></div>
+      <div class="menu-sep"></div>
+      <div class="menu-item has-sub"><i data-icon="book-open"></i>最近的教程<i data-icon="chevron-right" class="sub-arrow"></i>
+        <div class="menu bc-sub">
+          <div class="menu-label">最近的教程</div>
+          <a class="menu-item sub-item" href="#"><div class="thumb shot" data-fs="confirm"></div><div class="sub-text"><b>发布新文章</b><span>3 步 · 今天 10:24</span></div></a>
+          <a class="menu-item sub-item" href="#"><div class="thumb shot" data-fs="table"></div><div class="sub-text"><b>配置导出目录</b><span>5 步 · 昨天 18:02</span></div></a>
+          <a class="menu-item sub-item" href="#"><div class="thumb shot" data-fs="publish"></div><div class="sub-text"><b>填写报销单</b><span>8 步 · 12月8日</span></div></a>
+          <div class="menu-sep"></div>
+          <div class="menu-item"><i data-icon="folder"></i>打开会话文件夹</div>
+          <div class="menu-item"><i data-icon="download"></i>导出上次会话</div>
+        </div>
+      </div>
+      <div class="menu-sep"></div>
+      <div class="menu-item"><i data-icon="settings"></i>设置…</div>
+      <div class="menu-item"><i data-icon="refresh-cw"></i>检查更新</div>
+      <div class="menu-note"><i data-icon="info"></i><span>有新版本 v0.2.3 · <a href="#">查看更新内容</a></span></div>
+      <div class="menu-sep"></div>
+      <div class="menu-item"><i data-icon="power"></i>退出</div>
+    </div>
+  </div>
+
+  <div class="toast desk-toast done-only">
+    <i data-icon="circle-check"></i>
+    <div>
+      <b>教程已导出</b>
+      <span>guide.html · D:\教程\SnapStep-20261213-102400</span>
+      <div class="toast-actions"><button class="btn outline sm"><i data-icon="folder"></i>打开文件夹</button><button class="btn ghost sm">关闭</button></div>
+    </div>
+  </div>
+
+  <div class="taskbar">
+    <i></i><i></i><i></i>
+    <i class="tb-app"><span class="logo rec-only" data-logo="rec"></span><span class="logo idle-only" data-logo="idle"></span><span class="logo done-only" data-logo="idle"></span></i>
+    <i></i>
+    <div class="tb-clock">10:26<br>2026/12/13</div>
+  </div>
+
+  <div class="state-switch" style="left:24px;bottom:60px">预览状态：<button data-set="rec" class="on">录制中</button><button data-set="idle">待机</button><button data-set="done">导出完成</button></div>
+</div>
+<script src="assets/icons.js"></script>
+<script src="assets/preview.js"></script>
+</body>
+</html>

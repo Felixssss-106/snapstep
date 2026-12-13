@@ -3,25 +3,33 @@
 from __future__ import annotations
 
 import os
+from html import escape
 from pathlib import Path
 
 from ..models import Session
 
 
 def _inline_code(text: str) -> str:
-    return f"`{text.replace('`', chr(39))}`"
+    cleaned = text.replace("`", chr(39)).replace("\r", "").replace("\n", r"\n")
+    return f"`{cleaned}`"
+
+
+def _text(value: str) -> str:
+    """避免用户文案中的原始 HTML 被 Markdown 渲染器执行。"""
+    return escape(value, quote=False)
 
 
 def export_markdown(
     session: Session, images: dict[int, Path], out_dir: Path
 ) -> Path:
-    lines = [f"# {session.title or '操作教程'}", ""]
+    lines = [f"# {_text(session.title or '操作教程')}", ""]
     if session.intro:
-        lines += [session.intro, ""]
+        lines += [_text(session.intro), ""]
     for step in session.steps:
-        lines += [f"## {step.index}. {step.title or f'步骤 {step.index}'}", ""]
+        title = _text(step.title or f"步骤 {step.index}")
+        lines += [f"## {step.index}. {title}", ""]
         if step.description:
-            lines += [step.description, ""]
+            lines += [_text(step.description), ""]
         typed = step.typed_text()
         if typed:
             lines += [f"输入：{_inline_code(typed)}", ""]

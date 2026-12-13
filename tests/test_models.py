@@ -39,3 +39,46 @@ def test_session_roundtrip(tmp_path):
     assert loaded.steps[0].window_title == "记事本"
     assert loaded.steps[0].typed_runs[0].text == "hello"
     assert loaded.steps[0].rel_x == 100 / 1920
+
+
+def test_old_session_without_v03_fields_loads_and_is_not_mutated():
+    raw = {
+        "id": "legacy",
+        "created_at": "2026-01-01T10:00:00",
+        "title": "旧会话",
+        "steps": [
+            {
+                "index": 1,
+                "action": "left_click",
+                "typed_runs": [{"text": "旧文本", "unknown": True}],
+                "future_field": "ignored",
+            }
+        ],
+    }
+
+    session = Session.from_dict(raw)
+
+    assert session.steps[0].shortcut is None
+    assert session.steps[0].control_name is None
+    assert session.steps[0].typed_runs[0].text == "旧文本"
+    assert raw["steps"][0]["typed_runs"] == [{"text": "旧文本", "unknown": True}]
+
+
+def test_session_save_failure_preserves_previous_session(tmp_path, monkeypatch):
+    session = Session()
+    session_path = tmp_path / "session.json"
+    session_path.write_text('{"title": "旧内容"}', encoding="utf-8")
+
+    def fail_replace(_source, _target):
+        raise PermissionError("file is in use")
+
+    monkeypatch.setattr("pathlib.Path.replace", fail_replace)
+    try:
+        session.save(tmp_path)
+    except PermissionError:
+        pass
+    else:
+        raise AssertionError("session.save should report a failed replacement")
+
+    assert session_path.read_text(encoding="utf-8") == '{"title": "旧内容"}'
+    assert list(tmp_path.iterdir()) == [session_path]

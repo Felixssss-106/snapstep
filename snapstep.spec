@@ -17,7 +17,30 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["tkinter"],
+    excludes=[
+        "tkinter",
+        # 可选 ASR 依赖链：只在用户自己装了 faster-whisper 时才需要，
+        # 打包时排除，否则 torch 一家就 378 MB（exe 从 60 多 MB 涨到 300+）。
+        "faster_whisper",
+        "whisper",
+        "torch",
+        "torchaudio",
+        "torchvision",
+        "transformers",
+        "ctranslate2",
+        "onnxruntime",
+        "av",
+        "tokenizers",
+        "numpy",
+        "scipy",
+        "sklearn",
+        "pandas",
+        "matplotlib",
+        "IPython",
+        "sympy",
+        "huggingface_hub",
+        "pytest",
+    ],
     noarchive=False,
 )
 pyz = PYZ(a.pure)
