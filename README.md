@@ -1,3 +1,4 @@
+
 <div align="center">
   <img src="src/snapstep/resources/icon.png" width="96" alt="SnapStep 图标" />
   <h1>SnapStep</h1>
@@ -9,10 +10,6 @@
     <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="Python 3.10+" /></a>
   </p>
 </div>
-
-| 生成的 HTML 教程 | 导出的 Markdown |
-|---|---|
-| ![HTML 教程](docs/screenshots/guide-html.png) | ![Markdown 成品](docs/screenshots/guide-md.png) |
 
 SnapStep 在后台监听你的鼠标和键盘：点击、拖动、滚轮和常见导航键会自动成为步骤，输入的文本也会记录。
 停止录制后，一份带序号截图的图文教程就生成好了 —— 支持 **Markdown / HTML / Word**，
@@ -118,7 +115,6 @@ snapstep config set api.api_key 你的key
 - [ ] AI 视觉模型读懂截图，写出更准确的按钮/控件描述
 - [ ] 敏感信息智能打码（手机号/邮箱/头像区域）
 - [ ] PDF 导出、团队模板
-- [ ] macOS 支持
 
 欢迎通过 [Issues](https://github.com/Felixssss-106/snapstep/issues) 提交反馈和功能建议。
 
