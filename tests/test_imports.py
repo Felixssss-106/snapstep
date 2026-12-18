@@ -10,9 +10,12 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-import tomllib
-
 from snapstep import __version__
+
+try:
+    import tomllib
+except ModuleNotFoundError:
+    import tomli as tomllib
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "snapstep"
 
