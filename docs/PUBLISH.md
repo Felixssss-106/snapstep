@@ -92,7 +92,7 @@ Markdown / 单文件 HTML / Word 三种格式，截图自动加点击高亮圈�
 全程本机运行，密码框自动隐藏，零遥测；
 可选接 GLM/DeepSeek/OpenAI 润色文案，不接也能用（本地模板兜底）。
 
-开源版 Scribe 平替，MIT，Windows 先行（macOS 在路线图）。
+开源版 Scribe 平替，MIT，支持 Windows。
 GitHub 搜 Felixssss-106/snapstep，求 star 求反馈 🙏
 ```
 
@@ -148,7 +148,7 @@ Highlights:
 Repo (MIT): https://github.com/Felixssss-106/snapstep
 Portable exe: https://github.com/Felixssss-106/snapstep/releases/tag/v0.1.0
 
-Windows first, macOS on the roadmap. What would you use it for — onboarding docs, SOPs, tutorials for family?
+Available for Windows. What would you use it for — onboarding docs, SOPs, tutorials for family?
 ```
 
 **② r/opensource**（Text 帖，按右侧 flair 选项选一个）
@@ -170,7 +170,7 @@ SnapStep records on-screen actions and generates documentation. A global hotkey 
 - Privacy: everything runs locally, no telemetry; password fields masked via UI Automation (best effort); privacy mode disables screenshots entirely; the API endpoint is validated (scheme allowlist, metadata/link-local ranges blocked, redirects rejected) so the key can't be redirected
 - Packaging: PyInstaller one-file exe, built automatically by GitHub Actions on every tag; tests run on 3.10/3.14 (27 tests)
 
-Known limitations: Windows first (macOS planned), UI is Chinese-first with English UI on the roadmap (README is bilingual), hotkeys are validated-then-parsed from a config file.
+Known limitations: Windows only, UI is Chinese-first with English UI on the roadmap (README is bilingual), hotkeys are validated-then-parsed from a config file.
 
 Feedback especially welcome on the HTML export template and the AI prompt design.
 ```

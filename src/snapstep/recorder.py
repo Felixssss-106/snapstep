@@ -10,7 +10,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from .capture import mean_diff
+from .capture import SelectionProbe, mean_diff
 from .config import Config, sessions_dir
 from .log import log_error, log_info
 from .models import Session, Step, TypedRun
@@ -117,20 +117,34 @@ class Recorder:
                 counter += 1
         self.on_step_captured = None  # 可选回调：step -> None（GUI/CLI 提示用）
 
+        self.excluded_window: int | None = None
+        self.video = None
+        self._pressed_targets = {}
         self._keyboard_listener = None
         self._mouse_listener = None
         self._typing = ""  # 当前明文缓冲
+        self._before_edit = None
         self._secret_len = 0  # 当前密码缓冲字符数
         self._run_is_secret = False  # 当前键入段是否始于密码框
         self._modifiers: set[str] = set()
         self._held_nonmod_keys: set[tuple[str, str]] = set()
         self._pressed_mouse_buttons: dict[object, tuple[int, int]] = {}
+        self._double_click_time = 0.5
+        if sys.platform == "win32":
+            self._double_click_time = ctypes.windll.user32.GetDoubleClickTime() / 1000
+        self._probe = None
+        self._probe_busy = threading.Lock()
+        self._last_click: tuple[float, object, Step, int, int] | None = None
         self._scroll_step: Step | None = None
         self._scroll_last_at = 0.0
+        self._clipboard_click = threading.Event()
         self._flush_timer: threading.Timer | None = None
         self._lock = threading.Lock()
         self._capture_lock = threading.Lock()
         self._stopped = threading.Event()
+        self._checkpoint_thread = None
+        self.warning = ""
+        self.on_warning = None
         self._paused = threading.Event()
         self._capture_threads: list[threading.Thread] = []
 
@@ -141,15 +155,31 @@ class Recorder:
 
         self.session_dir.mkdir(parents=True, exist_ok=True)
         try:
+            if self.config.capture.record_video and not self.config.privacy.privacy_mode:
+                from .video import ScreenVideo
+
+                self.video = ScreenVideo(self.session_dir)
+                try:
+                    self.video.start()
+                except RuntimeError as exc:
+                    self.video.stop(self.agg.session)
+                    self.video = None
+                    self._warn(f"{exc} 已切换到逐步截图。")
             self._keyboard_listener = keyboard.Listener(
                 on_press=self._on_key_press, on_release=self._on_key_release
             )
             self._mouse_listener = mouse.Listener(
-                on_click=self._on_click, on_scroll=self._on_scroll
+                on_click=self._on_click, on_scroll=self._on_scroll, on_move=self._on_move
             )
             self._keyboard_listener.start()
             self._mouse_listener.start()
+            self._checkpoint_thread = threading.Thread(
+                target=self._checkpoint_loop, name="SnapStep-Checkpoint", daemon=True
+            )
+            self._checkpoint_thread.start()
         except Exception:
+            if self.video:
+                self.video.stop(self.agg.session)
             for listener in (self._keyboard_listener, self._mouse_listener):
                 if listener is not None:
                     try:
@@ -160,9 +190,42 @@ class Recorder:
             self._mouse_listener = None
             raise
 
+    def _warn(self, message: str):
+        self.warning = message
+        log_error(message)
+        if self.on_warning:
+            self.on_warning(message)
+
+    def _checkpoint(self):
+        snapshot = Session.from_dict(self.agg.session.to_dict())
+        snapshot.interrupted = True
+        if self.video:
+            self.video.snapshot(snapshot)
+        snapshot.save(self.session_dir)
+
+    def _checkpoint_loop(self):
+        video_failed = False
+        save_failed = False
+        while not self._stopped.wait(3):
+            if self.video and self.video.error and not video_failed:
+                self._warn(f"{self.video.error} 后续操作改用逐步截图。")
+                video_failed = True
+            if self.agg.session.steps:
+                try:
+                    self._checkpoint()
+                    save_failed = False
+                except OSError as exc:
+                    if not save_failed:
+                        self._warn(f"无法保存恢复草稿：{exc}")
+                    save_failed = True
+
     def stop_and_save(self) -> tuple[Session, Path]:
         if not self._stopped.is_set():
             self._stopped.set()
+            if self._checkpoint_thread:
+                self._checkpoint_thread.join()
+            if self.video:
+                self.video.stop(self.agg.session)
             self._flush_typing()
             self._cancel_flush_timer()
             for listener in (self._keyboard_listener, self._mouse_listener):
@@ -175,6 +238,19 @@ class Recorder:
                 self._capture_threads.clear()
             for thread in capture_threads:
                 thread.join(timeout=max(budget, 0.5))
+            if self.video:
+                from .video import extract_steps
+
+                cfg = self.config.capture
+                self.agg.session.interrupted = True
+                self.agg.session.save(self.session_dir)
+                self.agg.session.interrupted = False
+                try:
+                    extract_steps(self.session_dir, self.agg.session, cfg.image_format,
+                                  cfg.settle_max_ms)
+                except Exception as exc:
+                    self.video.error = f"抽帧失败：{exc}"
+                    log_error(self.video.error)
             self.finalize_session()
             self.agg.session.save(self.session_dir)
         return self.agg.session, self.session_dir
@@ -187,18 +263,27 @@ class Recorder:
         if self._stopped.is_set() or self._paused.is_set():
             return
         self._paused.set()
+        if self.video:
+            self.video.pause(True)
+        self._pressed_targets.clear()
         self._flush_typing()
+        self._probe = None
         self._pressed_mouse_buttons.clear()
+        self._last_click = None
         self._modifiers.clear()
         self._held_nonmod_keys.clear()
         self._scroll_step = None
 
     def resume(self) -> None:
         if not self._stopped.is_set():
+            if self.video:
+                self.video.pause(False)
             self._paused.clear()
 
     def add_note(self, text: str) -> Step | None:
         """在当前步骤序列中插入一条手动备注，暂停时也可使用。"""
+        self._last_click = None
+        self._scroll_step = None
         note = text.strip()
         if not note or self._stopped.is_set():
             return None
@@ -215,6 +300,10 @@ class Recorder:
         )
         step.title = "备注"
         step.description = note
+        if self.video:
+            if step.event_ms is None:
+                step.event_ms = self.video.now()
+            self._apply_monitor(step, self.video.monitor(x, y))
         if self.on_step_captured:
             try:
                 self.on_step_captured(step)
@@ -224,11 +313,41 @@ class Recorder:
 
     # ---------- 鼠标 ----------
 
+    def _on_move(self, x: int, y: int) -> None:
+        probe = self._probe
+        if probe is None or self._paused.is_set() or self._stopped.is_set():
+            return
+        probe.position = (x, y)
+        if not probe.ready(x, y) or not self._probe_busy.acquire(blocking=False):
+            return
+
+        def sample():
+            try:
+                # 鼠标钩子先于目标应用收到移动事件，留出一帧供界面重绘。
+                while not self._stopped.wait(0.025) and self._probe is probe:
+                    point = probe.position
+                    probe.sample(*point)
+                    if probe.detected or point == probe.position:
+                        break
+            finally:
+                self._probe_busy.release()
+
+        threading.Thread(target=sample, daemon=True).start()
+
     def _on_click(self, x: int, y: int, button, pressed: bool) -> None:
         from pynput import mouse
 
         if self._stopped.is_set() or self._paused.is_set():
             return
+        if pressed and self.excluded_window and sys.platform == "win32":
+            from ctypes.wintypes import RECT
+
+            bounds = RECT()
+            hwnd = ctypes.c_void_p(self.excluded_window)
+            if ctypes.windll.user32.GetWindowRect(hwnd, ctypes.byref(bounds)):
+                if bounds.left <= x < bounds.right and bounds.top <= y < bounds.bottom:
+                    self._flush_typing()
+                    return
         self._scroll_step = None
         button_names = {
             mouse.Button.left: "left_click",
@@ -238,34 +357,82 @@ class Recorder:
         if button not in button_names:
             return
         if pressed:
+            self._clipboard_click.set()
+            stamp = self.video.now() if self.video else None
+            window = active_window_title()
+            target = None
+            if self.config.capture.capture_control_names:
+                from .privacy import control_info_at_point
+
+                target = control_info_at_point(x, y)
+            self._pressed_targets[button] = stamp, target, window
+            # 按下时原输入框仍有焦点，等到释放时目标窗口可能已切换。
+            self._flush_typing()
+            if button == mouse.Button.left and not self.config.privacy.privacy_mode:
+                self._probe = SelectionProbe(x, y)
             self._pressed_mouse_buttons[button] = (x, y)
             return
         start = self._pressed_mouse_buttons.pop(button, None)
         if start is None:
             return
+        stamp, target, window = self._pressed_targets.pop(button)
+        selection = False
+        if button == mouse.Button.left:
+            selection = self._probe is not None and self._probe.detected
+            self._probe = None
         start_x, start_y = start
         end_x, end_y = x, y
         dragged = (end_x - start_x) ** 2 + (end_y - start_y) ** 2 > 64
         self._flush_typing()
+        now = time.monotonic()
+        previous = self._last_click
+        if not dragged and button == mouse.Button.left and previous is not None:
+            previous_at, previous_button, previous_step, previous_x, previous_y = previous
+            close_enough = (start_x - previous_x) ** 2 + (start_y - previous_y) ** 2 <= 25
+            if (
+                previous_button == button
+                and now - previous_at <= self._double_click_time
+                and close_enough
+                and previous_step.window_title == window
+            ):
+                previous_step.action = "double_click"
+                self._last_click = None
+                return
         step = self.agg.begin_step(
             click_x=start_x,
             click_y=start_y,
             monitor={},
-            window_title=active_window_title(),
-            action="drag" if dragged else button_names[button],
+            window_title=window,
+            action=button_names[button],
         )
+        step.event_ms = stamp
+        if target:
+            step.control_name = target.name
+            step.control_type = target.control_type
         if dragged:
+            step.action = "select_rect" if selection else "drag"
             step.drag_end_x = end_x
             step.drag_end_y = end_y
+            self._last_click = None
+        elif button == mouse.Button.left:
+            self._last_click = (now, button, step, start_x, start_y)
+        else:
+            self._last_click = None
         capture_x, capture_y = (end_x, end_y) if dragged else (start_x, start_y)
         self._capture_step(step, capture_x, capture_y, focused_control=False)
 
     def _capture_step(self, step: Step, x: int, y: int, *, focused_control: bool) -> None:
+        if self.video:
+            if step.event_ms is None:
+                step.event_ms = self.video.now()
+            self._apply_monitor(step, self.video.monitor(x, y))
         if self.on_step_captured:
             try:
                 self.on_step_captured(step)
             except Exception:
                 pass
+        if self.video and not self.video.error:
+            return
         if self.config.privacy.privacy_mode and not self.config.capture.capture_control_names:
             return
         with self._capture_lock:
@@ -285,13 +452,32 @@ class Recorder:
     def _on_scroll(self, x: int, y: int, dx: int, dy: int) -> None:
         if self._stopped.is_set() or self._paused.is_set():
             return
+        self._last_click = None
+        amount = abs(dy or dx)
+        if not amount:
+            return
         if dy:
             direction = "scroll_down" if dy < 0 else "scroll_up"
         else:
             direction = "scroll_right" if dx > 0 else "scroll_left"
         now = time.monotonic()
-        if self._scroll_step is not None and now - self._scroll_last_at < 0.45:
-            self._scroll_step.action = direction
+        window_title = active_window_title()
+        near_previous = (
+            self._scroll_step is not None
+            and (x - self._scroll_step.click_x) ** 2
+            + (y - self._scroll_step.click_y) ** 2
+            <= 120**2
+        )
+        if (
+            self._scroll_step is not None
+            and now - self._scroll_last_at < 0.45
+            and self._scroll_step.action == direction
+            and self._scroll_step.window_title == window_title
+            and near_previous
+        ):
+            self._scroll_step.scroll_amount += amount
+            if self.video:
+                self._scroll_step.end_ms = self.video.now()
             self._scroll_last_at = now
             return
         self._flush_typing()
@@ -299,9 +485,10 @@ class Recorder:
             click_x=x,
             click_y=y,
             monitor={},
-            window_title=active_window_title(),
+            window_title=window_title,
             action=direction,
         )
+        step.scroll_amount = amount
         self._scroll_step = step
         self._scroll_last_at = now
         self._capture_step(step, x, y, focused_control=False)
@@ -312,31 +499,51 @@ class Recorder:
         """为一步截取两帧候选：立即帧 + 稳定帧（最终选用哪帧在 finalize 时决定）。"""
         from .capture import ScreenCapture, save_screenshot, settle_grab
 
-        try:
-            if self.config.capture.capture_control_names:
-                from .privacy import control_info_at_point, focused_control_info
+        scrolling = step.action.startswith("scroll_")
+        clipboard = (step.shortcut or "").casefold() == "win+v"
 
-                info = focused_control_info() if focused_control else control_info_at_point(x, y)
+        def interrupted():
+            return (
+                self._paused.is_set() or self._stopped.is_set()
+                or (clipboard and self._clipboard_click.is_set())
+                or self.agg.session.steps[-1] is not step
+            )
+
+        try:
+            if not self.config.privacy.privacy_mode:
+                capture = ScreenCapture()
+                if not scrolling and not clipboard:
+                    time.sleep(0.06)
+                img, monitor = capture.capture_point(x, y)
+                self._apply_monitor(step, monitor)
+            if self.config.capture.capture_control_names and focused_control:
+                from .privacy import focused_control_info
+
+                info = focused_control_info()
                 step.control_name = info.name
                 step.control_type = info.control_type
             if self.config.privacy.privacy_mode:
                 return
-            capture = ScreenCapture()
-            time.sleep(0.06)  # 让点击的按压反馈先画出来
-            img, monitor = capture.capture_point(x, y)
-            self._apply_monitor(step, monitor)
-            step.cand_immediate = save_screenshot(
-                img, self.session_dir, step.index, self.config.capture.image_format, "-imm"
-            )
+            if not clipboard:
+                step.cand_immediate = save_screenshot(
+                    img, self.session_dir, step.index, self.config.capture.image_format, "-imm"
+                )
+            # 连续滚轮事件共享首帧，最后一次滚动结束后再选终点。
+            while (
+                scrolling and self._scroll_step is step and not interrupted()
+                and time.monotonic() - self._scroll_last_at < 0.2
+            ):
+                time.sleep(0.04)
             settled, waited = settle_grab(
                 capture,
                 monitor,
                 max_wait_ms=self.config.capture.settle_max_ms,
+                minimum_wait_ms=1050 if clipboard else 350,
+                poll_ms=80 if clipboard else 120,
+                interrupted=interrupted,
+                initial=img,
             )
-            log_info(
-                f"step {step.index}: settled after {waited}ms"
-                f" (max {self.config.capture.settle_max_ms}ms)"
-            )
+            log_info(f"step {step.index}: settled after {waited}ms")
             step.cand_settled = save_screenshot(
                 settled, self.session_dir, step.index, self.config.capture.image_format, "-set"
             )
@@ -363,6 +570,7 @@ class Recorder:
         if name:
             self._modifiers.add(name)
             return
+        self._last_click = None
         key_token = self._key_token(key)
         if key_token in self._held_nonmod_keys:
             return  # 按住产生的系统重复键不重复记步骤
@@ -397,7 +605,7 @@ class Recorder:
             self._flush_typing()
             self._begin_keyboard_step(key_action, key_label)
             return
-        if key_label and key_label.startswith("F"):
+        if key_label and _FUNCTION_KEY_PATTERN.fullmatch(key_label.lower()):
             self._flush_typing()
             self._begin_keyboard_step("press_key", key_label)
             return
@@ -409,6 +617,8 @@ class Recorder:
                     self._typing = self._typing[:-1]
             return
         char = getattr(key, "char", None)
+        if key == keyboard.Key.space:
+            char = " "
         if not char:
             return
         if {"ctrl", "alt"} & self._modifiers:
@@ -423,9 +633,15 @@ class Recorder:
             from .privacy import focused_control_is_password
 
             password_focus = focused_control_is_password()
+        before = None
+        if starts_new_run and not password_focus:
+            from .privacy import focused_edit_snapshot
+
+            before = focused_edit_snapshot()
         with self._lock:
             if starts_new_run and not self._typing and self._secret_len == 0:
                 self._run_is_secret = password_focus
+                self._before_edit = before
             if self._run_is_secret:
                 self._secret_len += 1
             else:
@@ -452,6 +668,8 @@ class Recorder:
             action=action,
         )
         step.shortcut = shortcut
+        if (shortcut or "").casefold() == "win+v":
+            self._clipboard_click.clear()
         self._capture_step(step, x, y, focused_control=True)
 
     @staticmethod
@@ -478,6 +696,11 @@ class Recorder:
                 return label
         char = getattr(key, "char", None)
         if char:
+            virtual_key = getattr(key, "vk", None)
+            if isinstance(virtual_key, int) and 65 <= virtual_key <= 90:
+                return chr(virtual_key)
+            if len(char) == 1 and 1 <= ord(char) <= 26:
+                return chr(ord(char) + 64)
             return char.upper()
         key_name = getattr(key, "name", None)
         if isinstance(key_name, str):
@@ -573,24 +796,40 @@ class Recorder:
 
     def _arm_flush_timer(self) -> None:
         self._cancel_flush_timer()
-        timer = threading.Timer(TYPING_FLUSH_SECONDS, self._flush_typing)
+        timer = threading.Timer(TYPING_FLUSH_SECONDS, self._flush_typing, kwargs={"idle": True})
         timer.daemon = True
-        timer.start()
         self._flush_timer = timer
+        timer.start()
 
     def _cancel_flush_timer(self) -> None:
         if self._flush_timer is not None:
             self._flush_timer.cancel()
             self._flush_timer = None
 
-    def _flush_typing(self) -> None:
+    def _flush_typing(self, *, idle: bool = False) -> None:
+        from .privacy import focused_edit_snapshot, inserted_text
+
+        if idle and self._flush_timer is not threading.current_thread():
+            return
         self._cancel_flush_timer()
         with self._lock:
+            before = self._before_edit
+            raw = self._typing
+        delta = inserted_text(before, focused_edit_snapshot()) if before and raw else None
+        with self._lock:
+            if self._before_edit is not before or self._typing != raw:
+                return
+            # 输入法候选仍在组合中，保留原起点，等选词或下一个操作结算。
+            if idle and delta == "" and not self._stopped.is_set():
+                return
+            self._before_edit = None
             if self._run_is_secret:
                 text = "•" * self._secret_len
                 secret = True
             else:
-                text = self._typing
+                text = raw
+                if delta is not None and len(delta) <= max(64, len(raw) * 4):
+                    text = delta
                 secret = False
             self._typing = ""
             self._secret_len = 0
@@ -617,8 +856,26 @@ class Recorder:
         kept: list[Step] = []
         removed: list[Step] = []
         prev_image: str | None = None
+        from dataclasses import replace
+
+        from .writer import prepare_steps
+
         for step in session.steps:
             step.screenshot = self._select_frame(step, prev_image)
+            if (
+                step.action.startswith("scroll_") and not step.scroll_phase
+                and step.scroll_amount > 1 and step.cand_immediate and step.cand_settled
+                and not step.typed_runs and self._has_scroll_change(step)
+            ):
+                first_frame = step.event_ms
+                if first_frame is not None and session.frame_times:
+                    from bisect import bisect_right
+
+                    pos = bisect_right(session.frame_times, first_frame) - 1
+                    first_frame = session.frame_times[max(0, pos)]
+                kept.append(replace(step, screenshot=step.cand_immediate, frame_ms=first_frame))
+                step.scroll_amount = 0
+                step.screenshot = step.cand_settled
             if kept and self._is_idle_click(step, kept[-1]):
                 log_info(f"step {step.index}: dropped as idle click")
                 removed.append(step)
@@ -629,8 +886,17 @@ class Recorder:
         for i, step in enumerate(kept, 1):
             step.index = i
         session.steps = kept
-        self._cleanup_candidate_files(kept, removed)
+        removed.extend(prepare_steps(session))
+        self._cleanup_candidate_files(session.steps, removed)
         return session
+
+    def _has_scroll_change(self, step: Step) -> bool:
+        try:
+            return mean_diff(
+                self.session_dir / step.cand_immediate, self.session_dir / step.cand_settled
+            ) > 0.5
+        except OSError:
+            return False
 
     def _cleanup_candidate_files(self, kept: list[Step], removed: list[Step]) -> None:
         """删除未选用的候选截图；保留最终 screenshot，避免会话目录无限膨胀。"""
@@ -647,6 +913,8 @@ class Recorder:
                     log_error(f"candidate cleanup failed for {path}: {exc}")
 
     def _select_frame(self, step: Step, prev_image: str | None) -> str | None:
+        if step.scroll_phase:
+            return step.screenshot
         a, b = step.cand_immediate, step.cand_settled
         if a is None and b is None:
             # 旧会话或隐私模式：保持已有选片，绝不能覆盖成 None
@@ -655,9 +923,12 @@ class Recorder:
             return b
         if b is None:
             return a
+        if (step.shortcut or "").casefold() == "win+v":
+            return b
+        if step.action.startswith("scroll_"):
+            return a
         if prev_image is not None:
             try:
-
                 prev = self.session_dir / prev_image
                 if prev.exists():
                     diff_prev_a = mean_diff(prev, self.session_dir / a)
@@ -677,11 +948,15 @@ class Recorder:
         """无效点击判定：本步无键入、无密码输入，且画面与上一步基本相同。"""
         if not self.config.capture.filter_idle_clicks:
             return False
-        if step.typed_runs:
+        clicks = {"click", "left_click"}
+        if step.typed_runs or step.action not in clicks or prev.action not in clicks:
+            return False
+        if step.window_title != prev.window_title or step.control_name != prev.control_name:
+            return False
+        if (step.click_x - prev.click_x) ** 2 + (step.click_y - prev.click_y) ** 2 > 25:
             return False
         if step.screenshot and prev.screenshot:
             try:
-
                 return (
                     mean_diff(
                         self.session_dir / prev.screenshot,

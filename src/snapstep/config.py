@@ -7,30 +7,15 @@ import tempfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-API_PRESETS: dict[str, dict[str, str]] = {
-    "GLM 智谱": {
-        "protocol": "openai",
-        "base_url": "https://open.bigmodel.cn/api/paas/v4",
-        "model": "glm-4-flash",
-    },
-    "DeepSeek": {
-        "protocol": "openai",
-        "base_url": "https://api.deepseek.com/v1",
-        "model": "deepseek-chat",
-    },
-    "OpenAI": {
-        "protocol": "openai",
-        "base_url": "https://api.openai.com/v1",
-        "model": "gpt-4o-mini",
-    },
-    "自定义": {"protocol": "", "base_url": "", "model": ""},
-}
 API_PROTOCOLS = ("openai", "anthropic")
 CONFIG_SCHEMA_VERSION = 2
 
 
 @dataclass
 class CaptureConfig:
+    record_video: bool = True
+    capsule_opacity: int = 100
+    capsule_avoid: bool = True
     settle_max_ms: int = 1500  # 点击后等待界面稳定的上限，期间持续比对帧，稳定即取「稳定帧」
     image_format: str = "png"
     filter_idle_clicks: bool = False  # 默认保留无画面变化的操作，避免漏录
@@ -97,6 +82,8 @@ def _coerce_value(default, value, section: str, field: str):
     if type(default) is int:
         if isinstance(value, bool) or not isinstance(value, int):
             return default
+        if section == "capture" and field == "capsule_opacity":
+            return min(max(value, 20), 100)
         if section == "capture" and field == "settle_max_ms":
             return min(max(value, 0), 5000)
         return value

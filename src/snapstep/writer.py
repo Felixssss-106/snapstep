@@ -14,9 +14,11 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import re
 import socket
 import urllib.error
 import urllib.request
+from dataclasses import replace
 from datetime import datetime
 from urllib.parse import urlparse
 
@@ -73,6 +75,146 @@ def validate_endpoint(base_url: str) -> None:
         raise WriterError("远程 API 必须使用 HTTPS；http 仅允许本机回环地址")
 
 
+_TASKBAR_STATUS = re.compile(
+    r"\s+[-–—]\s*\d+\s*个运行窗口(?:\s*[,，]?\s*已固定)?\s*$"
+)
+_SCROLL_LABELS = {
+    "scroll_down": ("向下滚动", "Scroll down"),
+    "scroll_up": ("向上滚动", "Scroll up"),
+    "scroll_left": ("向左滚动", "Scroll left"),
+    "scroll_right": ("向右滚动", "Scroll right"),
+}
+
+
+def _window_name(window: str) -> str:
+    if window in ("Program Manager", "WorkerW", "Progman"):
+        return "桌面"
+    if window.endswith((" - 文件资源管理器", " - File Explorer")):
+        return "文件资源管理器"
+    return window
+
+
+def _mouse_instruction(step: Step) -> tuple[str, str] | None:
+    action = step.action
+    name = step.control_name or ""
+    target = f"「{name}」" if name else "图中标记的位置"
+    if action == "select_rect" or action == "drag":
+        direction = ""
+        if step.drag_end_x is not None and step.drag_end_y is not None:
+            dx = step.drag_end_x - step.click_x
+            dy = step.drag_end_y - step.click_y
+            if abs(dx) > abs(dy) * 0.25:
+                direction += "右" if dx > 0 else "左"
+            if abs(dy) > abs(dx) * 0.25:
+                direction += "下" if dy > 0 else "上"
+        toward = f"往{direction}方" if direction else "沿图中标记的方向"
+        if action == "select_rect":
+            return "框选区域", (f"在图中方框的起点按住鼠标左键，{toward}拖动。"
+                            "框住要选的区域后，松开左键。")
+        return f"移动{name or '选中的内容'}", (f"把鼠标移到{target}上，按住左键{toward}拖动，"
+                                           "到箭头指向的位置后松开。")
+    if action in ("click", "left_click"):
+        if step.taskbar_button:
+            return name, f"左键点击{target}。"
+        if name == "桌面" and step.control_type in (None, "ListControl", "PaneControl"):
+            return "点击桌面空白处", "把鼠标移到桌面没有图标的地方，单击鼠标左键。"
+        if name in ("关闭", "最小化", "最大化", "还原"):
+            symbol = {"关闭": "×", "最小化": "−", "最大化": "□", "还原": "❐"}[name]
+            return f"{name}窗口", f"点击窗口右上角的「{symbol}」按钮，{name}这个窗口。"
+        if name == "开始" and step.control_type == "ButtonControl":
+            return "打开开始菜单", "点击屏幕底部任务栏上的 Windows 徽标，打开开始菜单。"
+        if name == "搜索框" or (name.startswith("在 ") and name.endswith(" 中搜索")):
+            return "搜索" if not step.typed_text() else "输入搜索词", "用鼠标左键点击搜索框。"
+        return f"点击{name or '标记位置'}", f"用鼠标左键点击{target}。"
+    if action == "right_click":
+        return "打开右键菜单", f"把鼠标移到{target}，用右键点击一次。"
+    if action == "middle_click":
+        return "按下鼠标滚轮", f"把鼠标移到{target}，按一下鼠标中间的滚轮。"
+    if action == "double_click":
+        return "双击打开", f"用鼠标左键快速双击目标{target}。"
+    return None
+
+
+def _automatic_step(step: Step) -> bool:
+    if step.title and step.title != f"步骤 {step.index}":
+        return False
+    if not step.description:
+        return True
+    legacy = replace(step, description=None)
+    TemplateWriter("zh")._fill_step(legacy, legacy=True)
+    if legacy.description == step.description:
+        return True
+    for lang in ("zh", "en"):
+        original = replace(step, description=None)
+        TemplateWriter(lang)._fill_step(original)
+        if original.description == step.description:
+            return True
+    return False
+
+
+def prepare_steps(session: Session) -> list[Step]:
+    """整理新录制和旧版自动生成的步骤，保留人工改写的内容。"""
+    steps = session.steps
+    for step in steps:
+        if not step.control_name or not _TASKBAR_STATUS.search(step.control_name):
+            continue
+        if _automatic_step(step):
+            step.description = None
+        step.control_name = _TASKBAR_STATUS.sub("", step.control_name).strip()
+        step.taskbar_button = True
+
+    kept = []
+    removed = []
+    i = 0
+    while i < len(steps):
+        first = steps[i]
+        i += 1
+        kept.append(first)
+        if (first.action not in _SCROLL_LABELS or first.scroll_phase
+                or first.typed_runs or not _automatic_step(first)):
+            continue
+        start = i - 1
+        while i < len(steps):
+            other = steps[i]
+            if (other.action != first.action or other.window_title != first.window_title
+                    or other.scroll_phase or other.typed_runs or not _automatic_step(other)
+                    or first.monitor_left != other.monitor_left
+                    or first.monitor_top != other.monitor_top):
+                break
+            i += 1
+        if i == start + 1:
+            continue
+        last = steps[i - 1]
+        first.scroll_amount = sum(step.scroll_amount for step in steps[start:i])
+        first.title = first.description = None
+        if first.screenshot and last.screenshot and first.screenshot != last.screenshot:
+            first.scroll_phase = "start"
+            last.scroll_phase = "end"
+            last.scroll_amount = 0
+            last.title = last.description = None
+            kept.append(last)
+            removed.extend(steps[start + 1:i - 1])
+        else:
+            first.screenshot = last.screenshot or first.screenshot
+            removed.extend(steps[start + 1:i])
+    if removed:
+        for index, step in enumerate(kept, 1):
+            if step.title == f"步骤 {step.index}":
+                step.title = f"步骤 {index}"
+            step.index = index
+        if session.intro:
+            session.intro = re.sub(
+                rf"^共 {len(steps)} 个步骤，(?=由 SnapStep 于)",
+                f"共 {len(kept)} 个步骤，", session.intro,
+            )
+            session.intro = session.intro.replace(
+                f"A {len(steps)}-step guide recorded by SnapStep",
+                f"A {len(kept)}-step guide recorded by SnapStep", 1,
+            )
+        session.steps = kept
+    return removed
+
+
 class TemplateWriter:
     """确定性模板文案：无需任何配置。"""
 
@@ -80,9 +222,15 @@ class TemplateWriter:
         self.language = language
 
     def write(self, session: Session) -> None:
+        prepare_steps(session)
         first_window = next(
             (s.window_title for s in session.steps if s.window_title), ""
         )
+        if self.language == "zh":
+            first_window = _window_name(first_window)
+            if session.title and session.title.startswith("操作教程 · "):
+                window = session.title.removeprefix("操作教程 · ")
+                session.title = "操作教程 · " + _window_name(window)
         narration = (session.narration or "").strip()
         if self.language == "en":
             session.title = session.title or f"Guide · {first_window or 'Recorded steps'}"
@@ -101,18 +249,51 @@ class TemplateWriter:
             if narration:
                 session.intro = f"{session.intro}\n\n讲解：{narration}"
         for step in session.steps:
+            if self.language == "zh" and step.description and _automatic_step(step):
+                step.description = None
             self._fill_step(step)
 
-    def _fill_step(self, step: Step) -> None:
+    def _fill_step(self, step: Step, *, legacy=False) -> None:
+        if step.scroll_phase and step.action in _SCROLL_LABELS:
+            zh, en = _SCROLL_LABELS[step.action]
+            start = step.scroll_phase == "start"
+            if self.language == "en":
+                title = f"{en} · {'Start' if start else 'End'}"
+                text = (f"{en} {step.scroll_amount} units from here."
+                        if start else "Stop at this view.")
+            else:
+                title = f"{zh} · {'起点' if start else '终点'}"
+                text = (f"从图中位置开始，{zh}共 {step.scroll_amount} 格。"
+                        if start else "滚动到图中位置后停下。")
+            step.title = step.title or title
+            step.description = step.description or text
+            return
+        if self.language == "zh" and not legacy and not step.description:
+            instruction = _mouse_instruction(step)
+            if instruction:
+                title, text = instruction
+                if not step.title or step.title == f"步骤 {step.index}":
+                    step.title = title
+                if step.typed_text():
+                    text = text.rstrip("。") + f"，输入「{step.typed_text()}」。"
+                if step.has_secret():
+                    text += "输入密码（已隐藏）。"
+                step.description = text
+                return
+        if step.taskbar_button and step.control_name and step.action in {"click", "left_click"}:
+            if not step.title or step.title == f"步骤 {step.index}":
+                step.title = step.control_name
         step.title = step.title or f"步骤 {step.index}"
         if step.description:
             return
         if self.language == "en":
             parts = []
-            if step.window_title:
+            if step.window_title and not step.taskbar_button:
                 parts.append(f'In "{step.window_title}"')
             action_labels = {
                 "left_click": "click the target",
+                "double_click": "double-click the target",
+                "select_rect": "select a rectangular region",
                 "right_click": "right-click the target",
                 "middle_click": "middle-click the target",
                 "drag": "drag the target",
@@ -138,9 +319,11 @@ class TemplateWriter:
             }
             action_text = action_labels.get(step.action, "click the target")
             if step.control_name and step.action in {
-                "left_click", "right_click", "middle_click", "drag", "click"
+                "left_click", "double_click", "right_click", "middle_click", "drag", "click"
             }:
                 action_text = f'{action_text} "{step.control_name}"'
+            if step.action.startswith("scroll_") and step.scroll_amount:
+                action_text += f" {step.scroll_amount} units"
             parts.append(action_text)
             typed = step.typed_text()
             if typed:
@@ -150,10 +333,12 @@ class TemplateWriter:
             step.description = " ".join(parts) + "."
         else:
             parts = []
-            if step.window_title:
+            if legacy and step.window_title and not step.taskbar_button:
                 parts.append(f"在「{step.window_title}」中")
             action_labels = {
                 "left_click": "左键点击",
+                "double_click": "双击目标",
+                "select_rect": "框选区域",
                 "right_click": "右键点击",
                 "middle_click": "中键点击",
                 "drag": "拖动目标",
@@ -178,10 +363,21 @@ class TemplateWriter:
                 "note": "记录备注",
             }
             action_text = action_labels.get(step.action, "点击目标位置")
+            if not legacy and step.action == "shortcut" and step.shortcut:
+                keys = step.shortcut.split("+")
+                if len(keys) > 1:
+                    action_text = f"按住 {' 和 '.join(keys[:-1])} 键，再按 {keys[-1]} 键"
+                    if step.shortcut.lower() == "win+v":
+                        action_text = "按住 Windows 徽标键，再按 V 键，等剪贴板中的内容显示出来"
+                    action_text += f"（{step.shortcut}）"
+            if not legacy and step.title == f"步骤 {step.index}":
+                step.title = action_labels.get(step.action, "操作说明")
             if step.control_name and step.action in {
-                "left_click", "right_click", "middle_click", "drag", "click"
+                "left_click", "double_click", "right_click", "middle_click", "drag", "click"
             }:
                 action_text = f"{action_text}「{step.control_name}」"
+            if step.action.startswith("scroll_") and step.scroll_amount:
+                action_text += f" {step.scroll_amount} 格"
             parts.append(action_text)
             typed = step.typed_text()
             if typed:
@@ -261,6 +457,7 @@ class AIWriter:
             item = {
                 "step": step.index,
                 "action": step.action,
+                "scroll_phase": step.scroll_phase or None,
                 "window": step.window_title,
                 "typed": typed or None,
                 "password_typed": step.has_secret() or None,
@@ -387,6 +584,7 @@ def apply_copy(
 
     返回实际使用的 writer 名称（"ai" / "template"）。
     """
+    prepare_steps(session)
     if ai_writer is not None:
         try:
             ai_writer.write(session)

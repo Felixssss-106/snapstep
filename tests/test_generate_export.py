@@ -62,6 +62,24 @@ def test_vision_fills_missing_control_name_only_when_enabled(tmp_path, monkeypat
     assert session.steps[0].control_name == "「确认」按钮"
 
 
+def test_no_ai_skips_vision_even_when_configured(tmp_path, monkeypatch):
+    session, session_dir = _session_on_disk(tmp_path)
+    cfg = Config()
+    cfg.api.base_url = "https://api.example.com/v1"
+    cfg.api.api_key = "configured-test-key"
+    cfg.api.model = "m"
+    cfg.api.vision = True
+    calls = []
+    monkeypatch.setattr(
+        "snapstep.vision.describe_step_image",
+        lambda *_args: calls.append(True),
+    )
+
+    generate_and_export(session, session_dir, cfg, fmt="md", use_ai=False)
+
+    assert calls == []
+
+
 def test_narration_file_is_fed_to_ai_writer(tmp_path, monkeypatch):
     session, session_dir = _session_on_disk(tmp_path)
     (session_dir / "narration.txt").write_text("先打开设置，再点保存", encoding="utf-8")
@@ -150,7 +168,7 @@ def test_custom_html_template_dir_is_used(tmp_path):
     html = next(p for p in paths if p.suffix == ".html").read_text(encoding="utf-8")
     assert "<h1>" in html
     assert "<footer>Team A</footer>" in html
-    assert "class=\"step\"" not in html  # 说明没走内置模板
+    assert 'class="step"' not in html  # 说明没走内置模板
 
 
 def test_missing_custom_template_falls_back_to_builtin(tmp_path):

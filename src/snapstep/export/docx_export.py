@@ -6,6 +6,7 @@ from pathlib import Path
 
 from docx import Document
 from docx.shared import Inches
+from PIL import Image
 
 from ..models import Session
 
@@ -31,7 +32,9 @@ def export_docx(
             doc.add_paragraph("（本步包含密码输入，内容已隐藏）")
         img = images.get(step.index)
         if img:
-            doc.add_picture(str(img), width=Inches(5.9))
+            with Image.open(img) as shot:
+                width = min(5.9, 7.0 * shot.width / shot.height)
+            doc.add_picture(str(img), width=Inches(width))
 
     path = out_dir / "guide.docx"
     doc.save(path)

@@ -2,16 +2,19 @@
 # PyInstaller 打包配置：单文件 exe（GUI 无控制台）
 #   pyinstaller snapstep.spec
 
+from PyInstaller.utils.hooks import collect_dynamic_libs
+
 a = Analysis(
     ["launcher.py"],
     pathex=["src"],
-    binaries=[],
+    binaries=collect_dynamic_libs("uiautomation"),
     datas=[("src/snapstep/resources", "snapstep/resources")],
     hiddenimports=[
         "pynput.keyboard",
         "pynput.mouse",
         "pynput._util.win32",
         "uiautomation",
+        "av.video.reformatter",
         "comtypes",
     ],
     hookspath=[],
@@ -29,7 +32,6 @@ a = Analysis(
         "transformers",
         "ctranslate2",
         "onnxruntime",
-        "av",
         "tokenizers",
         "numpy",
         "scipy",

@@ -13,7 +13,7 @@
   body { margin:0; background:var(--bg); color:var(--ink);
          font-family:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif;
          line-height:1.75; -webkit-font-smoothing:antialiased; }
-  main { max-width:880px; margin:0 auto; padding:48px 20px 80px; }
+  main { max-width:1152px; margin:0 auto; padding:48px 20px 80px; }
   .meta { color:var(--muted); font-size:13px; letter-spacing:.02em; }
   h1 { font-size:30px; line-height:1.3; margin:10px 0 14px; }
   .intro { color:var(--muted); margin:0 0 36px; font-size:16px; }
@@ -28,9 +28,26 @@
   .typed { font-family:Consolas,Menlo,monospace; font-size:13px; background:var(--code-bg);
            border:1px solid var(--border); border-radius:6px; padding:2px 8px; }
   .shot { display:block; width:100%; border:1px solid var(--border); border-radius:10px; }
+  .shot { cursor:zoom-in; }
+  dialog { background:#10131b; color:white; border:0; width:100vw; height:100vh;
+           max-width:none; max-height:none; padding:0; margin:0; }
+  dialog nav { display:flex; gap:10px; align-items:center; justify-content:center; height:54px; }
+  dialog button { border:1px solid #505762; border-radius:6px; background:#262d39;
+                  padding:6px 14px; font-size:16px; color:white; cursor:pointer; }
+  #canvas { height:calc(100vh - 54px); overflow:auto; }
+  #large { display:block; margin:auto; }
+  body:has(dialog[open]) { overflow:hidden; }
   footer { color:var(--muted); font-size:13px; text-align:center; margin-top:48px; }
   footer a { color:var(--muted); }
   footer .team { color:var(--ink); font-weight:600; font-size:14px; margin:0 0 6px; }
+  body { overflow-wrap:anywhere; }
+  .desc, .intro, .typed { white-space:pre-wrap; }
+  @media (max-width:600px) {
+    main { padding:24px 12px 44px; }
+    .step { padding:14px; margin-bottom:16px; }
+    h1 { font-size:24px; } h2 { font-size:17px; }
+  }
+  @media print { .step { break-inside:avoid; } .shot { max-height:70vh; object-fit:contain; } }
 </style>
 </head>
 <body>
@@ -46,8 +63,8 @@
       <h2>{{ s.title }}</h2>
     </div>
     {% if s.description %}<p class="desc">{{ s.description }}</p>{% endif %}
-    {% if s.typed %}<p>输入：<span class="typed">{{ s.typed }}</span></p>{% endif %}
-    {% if s.image %}<img class="shot" src="{{ s.image }}" alt="步骤 {{ s.index }} 截图">{% endif %}
+    {% if s.typed and s.typed not in (s.description or "") %}<p>输入：<span class="typed">{{ s.typed }}</span></p>{% endif %}
+    {% if s.image %}<img class="shot" tabindex="0" role="button" title="点击放大截图" loading="lazy" src="{{ s.image }}" alt="步骤 {{ s.index }} 截图">{% endif %}
   </section>
   {% endfor %}
 
@@ -56,5 +73,33 @@
     由 <a href="https://github.com/Felixssss-106/snapstep">SnapStep</a> 自动生成
   </footer>
 </main>
+<dialog aria-label="查看大图">
+  <nav><button id="less">缩小</button><button id="fit">适应窗口</button>
+  <button id="more">放大</button><button id="close">关闭</button></nav>
+  <div id="canvas"><img id="large" alt="步骤大图"></div>
+</dialog>
+<script>
+const viewer = document.querySelector('dialog');
+const large = document.querySelector('#large');
+const canvas = document.querySelector('#canvas');
+function zoom(factor) {
+  const width = factor ? large.width * factor : Math.min(canvas.clientWidth,
+    canvas.clientHeight * large.naturalWidth / large.naturalHeight);
+  large.style.width = Math.max(150, Math.min(large.naturalWidth * 6, width)) + 'px';
+}
+for (const shot of document.querySelectorAll('.shot')) {
+  shot.onclick = () => {
+    viewer.showModal();
+    large.onload = () => { large.style.width = large.naturalWidth + 'px'; canvas.scrollTo(0,0); };
+    large.src = shot.src;
+  };
+  shot.onkeydown = event => { if (event.key === 'Enter') shot.click(); };
+}
+document.querySelector('#close').onclick = () => viewer.close();
+viewer.onclose = () => large.removeAttribute('src');
+document.querySelector('#less').onclick = () => zoom(0.8);
+document.querySelector('#more').onclick = () => zoom(1.25);
+document.querySelector('#fit').onclick = () => zoom(0);
+</script>
 </body>
 </html>

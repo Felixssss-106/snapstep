@@ -70,4 +70,4 @@ GitHub Actions 在每个 tag 自动构建发布。
 
 GitHub（求 star 求反馈）：<https://github.com/Felixssss-106/snapstep>
 
-Windows 先行，macOS 在路线图。评论区聊聊：你最想拿它写哪类教程？
+支持 Windows。评论区聊聊：你最想拿它写哪类教程？

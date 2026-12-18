@@ -37,3 +37,53 @@ def test_config_set_confirmation_hides_api_key(monkeypatch, capsys):
     assert "值已隐藏" in output
     assert "sk-test-fake-456" not in output
     assert "456" not in output
+
+
+def test_config_accepts_pdf_format(monkeypatch):
+    cfg = Config()
+    monkeypatch.setattr("snapstep.cli.save_config", lambda _value: None)
+    args = SimpleNamespace(config_action="set", key="export.format", value="pdf")
+
+    assert cmd_config(args, cfg) == 0
+    assert cfg.export.format == "pdf"
+
+
+def test_cli_export_passes_explicit_output_directory(tmp_path, monkeypatch, capsys):
+    from snapstep.cli import cmd_export
+    from snapstep.models import Session
+
+    session_dir = tmp_path / "session"
+    session_dir.mkdir()
+    Session().save(session_dir)
+    target = tmp_path / "chosen-export"
+    seen = {}
+
+    def fake_export(_session, _directory, _config, **kwargs):
+        seen.update(kwargs)
+        return "template", []
+
+    monkeypatch.setattr("snapstep.cli.generate_and_export", fake_export)
+    args = SimpleNamespace(session_dir=str(session_dir), out=str(target), format="pdf", no_ai=True)
+
+    assert cmd_export(args, Config()) == 0
+    assert seen == {"fmt": "pdf", "use_ai": False, "out_dir": target}
+
+
+def test_cli_export_returns_failure_after_partial_export(tmp_path, monkeypatch, capsys):
+    from snapstep.cli import cmd_export
+    from snapstep.export import ExportError
+    from snapstep.models import Session
+
+    Session().save(tmp_path)
+    succeeded = tmp_path / "guide.md"
+
+    def fail_export(*_args, **_kwargs):
+        raise ExportError({"docx": OSError("disk full")}, [succeeded])
+
+    monkeypatch.setattr("snapstep.cli.generate_and_export", fail_export)
+    args = SimpleNamespace(session_dir=str(tmp_path), out=None, format="all", no_ai=True)
+
+    assert cmd_export(args, Config()) == 1
+    output = capsys.readouterr().err
+    assert "guide.md" in output
+    assert "docx" in output

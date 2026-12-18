@@ -66,6 +66,29 @@ class Step:
     title: str | None = None
     description: str | None = None
 
+    scroll_amount: int = 0
+    scroll_phase: str = ""
+    taskbar_button: bool = False
+    event_ms: int | None = None
+    frame_ms: int | None = None
+    end_ms: int | None = None
+
+    @property
+    def has_target(self) -> bool:
+        return self.action in {
+            "click",
+            "left_click",
+            "double_click",
+            "right_click",
+            "middle_click",
+            "drag",
+            "select_rect",
+            "scroll_up",
+            "scroll_down",
+            "scroll_left",
+            "scroll_right",
+        }
+
     @property
     def rel_x(self) -> float:
         return (self.click_x - self.monitor_left) / max(self.monitor_width, 1)
@@ -91,6 +114,10 @@ class Session:
     # 录制讲解语音的转写文本（可选；没有录音时为空）
     narration: str = ""
     steps: list[Step] = field(default_factory=list)
+    frame_times: list[int] = field(default_factory=list)
+    video_left: int = 0
+    video_top: int = 0
+    interrupted: bool = False
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -120,7 +147,17 @@ class Session:
                         runs.append(TypedRun(**run_data))
             step_data = {key: value for key, value in raw.items() if key in step_fields}
             steps.append(Step(**step_data, typed_runs=runs))
+        times = data.get("frame_times", [])
+        if not isinstance(times, list) or not all(
+            type(t) is int and 0 <= t <= 2**40 and (i == 0 or t > times[i - 1])
+            for i, t in enumerate(times)
+        ):
+            times = []
         return cls(
+            interrupted=data.get("interrupted") is True,
+            frame_times=times,
+            video_left=data.get("video_left", 0),
+            video_top=data.get("video_top", 0),
             id=data.get("id", uuid.uuid4().hex[:12]),
             created_at=data.get("created_at", _now()),
             title=data.get("title"),

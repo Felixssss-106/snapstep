@@ -9,7 +9,7 @@ def _app() -> QApplication:
     return QApplication.instance() or QApplication([])
 
 
-def test_api_protocol_selector_loads_and_preset_rules(monkeypatch):
+def test_protocol_switch_preserves_custom_endpoint_and_model(monkeypatch):
     app = _app()
     cfg = Config()
     cfg.api.protocol = "anthropic"
@@ -20,11 +20,13 @@ def test_api_protocol_selector_loads_and_preset_rules(monkeypatch):
     dialog = SettingsDialog()
     assert dialog.combo_protocol.currentText() == "anthropic"
 
-    dialog._apply_preset("OpenAI")
+    assert not hasattr(dialog, "combo_preset")
+    dialog.edit_base_url.setText("https://example.com/v1")
+    dialog.edit_model.setText("custom-model")
+    dialog.combo_protocol.setCurrentText("openai")
     assert dialog.combo_protocol.currentText() == "openai"
-    dialog.combo_protocol.setCurrentText("anthropic")
-    dialog._apply_preset("自定义")
-    assert dialog.combo_protocol.currentText() == "anthropic"
+    assert dialog.edit_base_url.text() == "https://example.com/v1"
+    assert dialog.edit_model.text() == "custom-model"
     dialog._dialog.close()
     app.processEvents()
 
@@ -110,4 +112,18 @@ def test_team_and_template_fields_are_persisted(monkeypatch):
 
     assert saved and saved[0].export.team == "某某团队"
     assert saved[0].export.template == "D:/templates"
+    app.processEvents()
+
+
+def test_settings_run_uses_qdialog_enum(monkeypatch):
+    app = _app()
+    monkeypatch.setattr("snapstep.ui.settings.load_config", Config)
+    from PySide6.QtWidgets import QDialog
+
+    from snapstep.ui.settings import SettingsDialog
+
+    dialog = SettingsDialog()
+    monkeypatch.setattr(dialog._dialog, "exec", lambda: QDialog.DialogCode.Accepted)
+    assert dialog.run() is True
+    dialog._dialog.close()
     app.processEvents()

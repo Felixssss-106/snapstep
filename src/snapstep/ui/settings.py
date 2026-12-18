@@ -1,6 +1,6 @@
 """设置对话框：四页签（录制 / AI 文案 / 导出 / 关于）。
 
-布局对应 design/shadcn/bc-settings.html：宽 560、每行「标签 + 说明」在左、
+布局对应 design/shadcn/bc-settings.html：宽 640、每行「标签 + 说明」在左、
 控件靠右，页脚「取消 / 保存」。控件属性名沿用旧版，测试与其它模块依赖不变。
 """
 
@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ..config import API_PRESETS, API_PROTOCOLS, Config, load_config, save_config
+from ..config import API_PROTOCOLS, Config, load_config, save_config
 
 
 class SettingsDialog:
@@ -33,7 +33,6 @@ class SettingsDialog:
 
         self.cfg: Config = load_config()
         self.hotkey_changed = False
-        self._preset_names = list(API_PRESETS)
 
         if parent is None:
             from PySide6.QtWidgets import QApplication
@@ -44,20 +43,24 @@ class SettingsDialog:
 
         dialog = QDialog(parent)
         dialog.setWindowTitle("设置")
-        dialog.setMinimumWidth(560)
+        dialog.setMinimumWidth(640)
+        dialog.resize(660, min(736, dialog.screen().availableGeometry().height() - 70))
         root = QVBoxLayout(dialog)
-        root.setContentsMargins(16, 16, 16, 16)
+        root.setContentsMargins(24, 18, 24, 18)
         root.setSpacing(12)
 
-        title = QLabel("设置")
-        title.setStyleSheet("font-size:16px;font-weight:500;")
-        subtitle = QLabel("配置保存在 ~/.snapstep/config.json，录制中无法修改。")
-        subtitle.setProperty("muted", True)
+        title = QLabel("SnapStep 设置")
+        title.setStyleSheet("font-size:20px;font-weight:600;")
         root.addWidget(title)
-        root.addWidget(subtitle)
 
         self.tabs = QTabWidget()
-        self.tabs.addTab(self._record_tab(), "录制")
+        from PySide6.QtWidgets import QScrollArea
+
+        recording = QScrollArea()
+        recording.setWidgetResizable(True)
+        recording.setWidget(self._record_tab())
+        recording.setMinimumHeight(410)
+        self.tabs.addTab(recording, "录制")
         self.tabs.addTab(self._ai_tab(), "AI 文案")
         self.tabs.addTab(self._export_tab(), "导出")
         self.tabs.addTab(self._about_tab(), "关于")
@@ -69,25 +72,13 @@ class SettingsDialog:
         btn_cancel.clicked.connect(dialog.reject)
         btn_save = QPushButton("保存")
         btn_save.setDefault(True)
+        btn_save.setProperty("primary", True)
+        btn_save.setMinimumWidth(90)
+        btn_cancel.setMinimumWidth(76)
         btn_save.clicked.connect(self._save_and_accept)
         footer.addWidget(btn_cancel)
         footer.addWidget(btn_save)
         root.addLayout(footer)
-
-        # 预设切换 → 填充 base_url / model（用户改过就不覆盖）
-        self._initial = (self.edit_base_url.text(), self.edit_model.text())
-        matching_preset = next(
-            (
-                name
-                for name, preset in API_PRESETS.items()
-                if name != "自定义"
-                and self.cfg.api.protocol == preset["protocol"]
-                and self._initial == (preset["base_url"], preset["model"])
-            ),
-            "自定义",
-        )
-        self.combo_preset.setCurrentText(matching_preset)
-        self.combo_preset.currentTextChanged.connect(self._apply_preset)
 
         # AI 页签顶部结论依赖三个字段，等控件都建好后再渲染
         self._refresh_ai_status()
@@ -104,10 +95,10 @@ class SettingsDialog:
 
         row = QWidget()
         layout = QHBoxLayout(row)
-        layout.setContentsMargins(0, 3, 0, 3)
+        layout.setContentsMargins(2, 6, 2, 6)
         layout.setSpacing(24)
         text = QVBoxLayout()
-        text.setSpacing(1)
+        text.setSpacing(3)
         label = QLabel(label_text)
         label.setStyleSheet("font-weight:500;")
         text.addWidget(label)
@@ -140,14 +131,14 @@ class SettingsDialog:
         layout.addWidget(
             self._row(
                 "全局快捷键",
-                "开始 / 停止录制，后台常驻时随时可用",
+                "按一次开始录制，再按一次结束。",
                 self.edit_hotkey,
             )
         )
         self.spin_settle = QSpinBox()
         self.spin_settle.setRange(0, 5000)
         self.spin_settle.setSuffix(" ms")
-        self.spin_settle.setFixedWidth(84)
+        self.spin_settle.setFixedWidth(180)
         self.spin_settle.setValue(self.cfg.capture.settle_max_ms)
         self.spin_settle.setToolTip(
             "点击后持续比对画面，界面停止变化即取「稳定帧」；这里是等待上限。\n"
@@ -156,28 +147,49 @@ class SettingsDialog:
         layout.addWidget(
             self._row(
                 "界面稳定等待上限",
-                "点击后持续比对画面，界面停止变化即取「稳定帧」；加载慢的界面调大。",
+                "弹窗或列表加载较慢时，可适当延长等待时间。",
                 self.spin_settle,
             )
         )
+        self.check_video = QCheckBox()
+        self.check_video.setChecked(self.cfg.capture.record_video)
+        layout.addWidget(self._row(
+            "全程录屏", "所有屏幕的原始录像保留在本机。截图打码后，原录像仍含原始内容。",
+            self.check_video
+        ))
+        self.spin_opacity = QSpinBox()
+        self.spin_opacity.setRange(20, 100)
+        self.spin_opacity.setSingleStep(5)
+        self.spin_opacity.setSuffix(" %")
+        self.spin_opacity.setFixedWidth(180)
+        self.spin_opacity.setValue(self.cfg.capture.capsule_opacity)
+        layout.addWidget(self._row(
+            "悬浮窗不透明度", "20% 最透明，100% 完全不透明。", self.spin_opacity
+        ))
+        self.check_avoid = QCheckBox()
+        self.check_avoid.setChecked(self.cfg.capture.capsule_avoid)
+        layout.addWidget(self._row(
+            "悬浮窗自动避让鼠标", "按住 Ctrl 可临时固定悬浮窗，方便点击或拖动。", self.check_avoid
+        ))
         self.check_privacy = QCheckBox()
+        self.check_privacy.toggled.connect(self.check_video.setDisabled)
         self.check_privacy.setChecked(self.cfg.privacy.privacy_mode)
         layout.addWidget(
-            self._row("隐私模式", "完全不截屏，只记录步骤文字", self.check_privacy)
+            self._row("隐私模式", "仅记录操作文字，关闭录屏和截图。", self.check_privacy)
         )
         self.check_mask = QCheckBox()
         self.check_mask.setChecked(self.cfg.privacy.mask_passwords)
         layout.addWidget(
             self._row(
-                "密码框输入自动隐藏", "尽力检测密码框，其中的键入以 •••• 代替", self.check_mask
+                "密码框输入自动隐藏", "将识别到的密码内容显示为 ••••。", self.check_mask
             )
         )
         self.check_filter = QCheckBox()
         self.check_filter.setChecked(self.cfg.capture.filter_idle_clicks)
         layout.addWidget(
             self._row(
-                "自动过滤无变化的无效点击",
-                "停止录制时比对相邻步骤的画面，没点出变化且没有输入的点击会被剔除。",
+                "过滤重复点击",
+                "跳过同一位置上画面无变化、无输入的重复点击。",
                 self.check_filter,
             )
         )
@@ -186,7 +198,7 @@ class SettingsDialog:
         layout.addWidget(
             self._row(
                 "记录控件名称",
-                "通过 Windows UI Automation 读取点击 / 快捷键对应的控件名称，仅保存在本机。",
+                "在步骤说明中显示按钮、菜单和应用名称。",
                 self.check_control_names,
             )
         )
@@ -195,7 +207,7 @@ class SettingsDialog:
         layout.addWidget(
             self._row(
                 "记录快捷键步骤",
-                "把 Ctrl+S 等组合键记录为快捷键步骤；关闭后组合键既不记成步骤，也不当作输入文本。",
+                "将 Ctrl+S 等组合键单独列为一步。",
                 self.check_shortcuts,
             )
         )
@@ -225,12 +237,6 @@ class SettingsDialog:
         self.ai_status.setWordWrap(True)
         layout.addWidget(self.ai_status)
 
-        self.combo_preset = QComboBox()
-        self.combo_preset.addItems(self._preset_names)
-        self.combo_preset.setFixedWidth(180)
-        layout.addWidget(
-            self._row("预设", "选择后自动填入 Base URL 和模型", self.combo_preset)
-        )
         self.combo_protocol = QComboBox()
         self.combo_protocol.addItems(list(API_PROTOCOLS))
         self.combo_protocol.setCurrentText(self.cfg.api.protocol)
@@ -449,7 +455,7 @@ class SettingsDialog:
             and self.edit_key.text().strip()
             and self.edit_model.text().strip()
         )
-        color = "#22a06b" if configured else "#b8860b"
+        color = "#60dca9" if configured else "#ffcd76"
         text = (
             "已配置，教程文案将由 AI 生成。调用失败时自动退回本地模板文案，教程永远能生成。"
             if configured
@@ -499,20 +505,11 @@ class SettingsDialog:
         if chosen:
             self.edit_template.setText(chosen)
 
-    def _apply_preset(self, name: str) -> None:
-        preset = API_PRESETS.get(name)
-        if not preset or name == "自定义":
-            return
-        if preset["protocol"] in API_PROTOCOLS:
-            self.combo_protocol.setCurrentText(preset["protocol"])
-        if (self.edit_base_url.text(), self.edit_model.text()) != self._initial:
-            return
-        self.edit_base_url.setText(preset["base_url"])
-        self.edit_model.setText(preset["model"])
-
     def run(self) -> bool:
         """打开对话框；返回 True 表示用户保存了设置。"""
-        return self._dialog.exec() == self._dialog.Accepted
+        from PySide6.QtWidgets import QDialog
+
+        return self._dialog.exec() == QDialog.DialogCode.Accepted
 
     def _save_and_accept(self) -> None:
         from .tray import safe_hotkey
@@ -523,6 +520,9 @@ class SettingsDialog:
         self.cfg.capture.settle_max_ms = self.spin_settle.value()
         self.cfg.capture.filter_idle_clicks = self.check_filter.isChecked()
         self.cfg.capture.capture_control_names = self.check_control_names.isChecked()
+        self.cfg.capture.record_video = self.check_video.isChecked()
+        self.cfg.capture.capsule_opacity = self.spin_opacity.value()
+        self.cfg.capture.capsule_avoid = self.check_avoid.isChecked()
         self.cfg.capture.record_shortcuts = self.check_shortcuts.isChecked()
         self.cfg.privacy.privacy_mode = self.check_privacy.isChecked()
         self.cfg.privacy.mask_passwords = self.check_mask.isChecked()

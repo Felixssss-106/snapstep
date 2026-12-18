@@ -63,11 +63,13 @@ def test_template_writer_describes_non_left_click_actions():
         steps=[
             Step(index=1, action="right_click"),
             Step(index=2, action="scroll_down"),
+            Step(index=3, action="double_click", control_name="项目文件"),
         ]
     )
     TemplateWriter().write(session)
     assert "右键点击" in session.steps[0].description
     assert "向下滚动" in session.steps[1].description
+    assert "双击目标「项目文件」" in session.steps[2].description
 
 
 def test_template_writer_respects_existing_copy():
@@ -271,3 +273,38 @@ def test_apply_copy_falls_back_when_ai_reports_bad_shape(monkeypatch):
 
     monkeypatch.setattr(AIWriter, "_chat", fake_chat)
     assert apply_copy(session, TemplateWriter("zh"), writer) == "template"
+
+
+def test_legacy_taskbar_buttons_and_scroll_endpoints():
+    session = Session(intro="共 6 个步骤，由 SnapStep 于 2026-12-18 录制生成。")
+    for i, name in enumerate(("文件资源管理器 - 1 个运行窗口 已固定", "ChatGPT - 1 个运行窗口"), 1):
+        session.steps.append(Step(index=i, action="left_click", window_title="SnapStep",
+                                  control_name=name,
+                                  description=f"在「SnapStep」中，左键点击「{name}」。"))
+    for i, amount in enumerate((6, 6, 18), 3):
+        session.steps.append(Step(index=i, action="scroll_down", window_title="Editor",
+                                  title=f"步骤 {i}", screenshot=f"{i}.png", scroll_amount=amount,
+                                  description=f"在「Editor」中，向下滚动 {amount} 格。"))
+    session.steps.append(Step(index=6, action="scroll_down", description="自定义说明"))
+    TemplateWriter().write(session)
+    assert session.intro.startswith("共 5 个步骤")
+    assert [step.description for step in session.steps[:2]] == [
+        "左键点击「文件资源管理器」。", "左键点击「ChatGPT」。"]
+    assert [step.screenshot for step in session.steps[2:4]] == ["3.png", "5.png"]
+    assert "30 格" in session.steps[2].description
+    assert session.steps[4].description == "自定义说明"
+    previous = session.to_dict()
+    TemplateWriter().write(session)
+    assert session.to_dict() == previous
+
+
+def test_scroll_boundaries():
+    session = Session(steps=[
+        Step(index=1, action="scroll_down", window_title="A", scroll_amount=1),
+        Step(index=2, action="scroll_down", window_title="B", scroll_amount=2),
+        Step(index=3, action="scroll_up", window_title="B", scroll_amount=3),
+        Step(index=4, action="left_click"),
+        Step(index=5, action="scroll_up", window_title="B", scroll_amount=4),
+    ])
+    TemplateWriter().write(session)
+    assert len(session.steps) == 5

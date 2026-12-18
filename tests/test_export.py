@@ -67,12 +67,29 @@ def test_annotate_draws_badge(tmp_path):
         if hasattr(img, "get_flattened_data")
         else list(img.getdata())
     )
-    reds = sum(
-        1
-        for px in pixels
-        if px[0] > 200 and px[1] < 120 and px[2] < 120
-    )
+    reds = sum(1 for px in pixels if px[0] > 200 and px[1] < 120 and px[2] < 120)
     assert reds > 50, paths
+
+
+def test_select_rect_export_uses_rectangle_annotation(tmp_path):
+    from PIL import Image
+
+    session = _prepare(tmp_path)
+    step = session.steps[0]
+    step.action = "select_rect"
+    step.click_x = 200
+    step.click_y = 216
+    step.drag_end_x = 1200
+    step.drag_end_y = 756
+    step.monitor_width = 2000
+    step.monitor_height = 1800
+
+    export_session(session, tmp_path, "md", tmp_path / "export")
+    image = Image.open(tmp_path / "export" / "images" / "step-01.png").convert("RGB")
+
+    assert image.getpixel((128, 96)) == (245, 63, 63)
+    assert image.getpixel((768, 336)) == (245, 63, 63)
+    assert image.getpixel((500, 250)) != (245, 63, 63)
 
 
 def test_html_escapes_user_controlled_copy(tmp_path):
@@ -121,3 +138,85 @@ def test_export_masks_sensitive_text_in_all_formats(tmp_path):
     assert "13800138000" not in text
     assert "[手机号已隐藏]" in text
     assert len(paths) == 4
+
+
+def test_export_removes_xml_invalid_controls_without_mutating_session(tmp_path):
+    from docx import Document
+
+    session = _prepare(tmp_path)
+    session.steps[0].description = "Ctrl+\x01 保存"
+    paths = export_session(session, tmp_path, "all", tmp_path / "export")
+
+    assert len(paths) == 4
+    text = "\n".join(p.text for p in Document(str(tmp_path / "export" / "guide.docx")).paragraphs)
+    assert "Ctrl+A" in text and "保存" in text
+    assert all(ord(char) >= 0x20 or char in "\t\n\r" for char in text)
+    assert session.steps[0].description.startswith("Ctrl+\x01")
+
+
+def test_export_repairs_legacy_windows_shortcut_control_characters(tmp_path):
+    from docx import Document
+
+    session = _prepare(tmp_path)
+    session.steps[0].description = "Ctrl+\x01 / Ctrl+\x03 / Ctrl+Shift+\x13"
+    export_session(session, tmp_path, "all", tmp_path / "export")
+
+    paragraphs = Document(str(tmp_path / "export" / "guide.docx")).paragraphs
+    text = "\n".join(paragraph.text for paragraph in paragraphs)
+    assert "Ctrl+A / Ctrl+C / Ctrl+Shift+S" in text
+
+
+def test_export_continues_after_one_format_fails(tmp_path, monkeypatch):
+    from snapstep.export import ExportError
+
+    session = _prepare(tmp_path)
+    monkeypatch.setattr(
+        "snapstep.export.docx_export.export_docx",
+        lambda *_args: (_ for _ in ()).throw(OSError("disk full")),
+    )
+
+    try:
+        export_session(session, tmp_path, "all", tmp_path / "export")
+    except ExportError as exc:
+        assert len(exc.paths) == 3
+        assert set(exc.failures) == {"docx"}
+    else:
+        raise AssertionError("a failed format must be reported after remaining formats run")
+
+    assert (tmp_path / "export" / "guide.pdf").exists()
+
+
+def test_reexport_removes_only_managed_files(tmp_path):
+    session = _prepare(tmp_path)
+    out = tmp_path / "export"
+    export_session(session, tmp_path, "all", out)
+    personal = out / "images" / "step-99.png"
+    personal.write_bytes(b"mine")
+    session.steps.pop()
+    export_session(session, tmp_path, "html", out)
+    assert not (out / "images" / "step-03.png").exists()
+    assert not (out / "guide.pdf").exists()
+    assert personal.read_bytes() == b"mine"
+
+
+def test_failed_replacement_restores_export(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    import pytest
+
+    session = _prepare(tmp_path)
+    out = tmp_path / "export"
+    export_session(session, tmp_path, "md", out)
+    before = {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
+    replace = Path.replace
+
+    def fail_one(path, dest):
+        if path.name == "step-02.png" and path.parent != out / "images":
+            raise PermissionError("locked")
+        return replace(path, dest)
+
+    monkeypatch.setattr(Path, "replace", fail_one)
+    session.steps.pop()
+    with pytest.raises(PermissionError):
+        export_session(session, tmp_path, "html", out)
+    assert before == {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}

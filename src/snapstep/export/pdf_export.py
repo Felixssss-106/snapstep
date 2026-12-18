@@ -1,6 +1,6 @@
 """PDF 导出：用 Pillow 逐页渲染，避免引入 reportlab 等额外依赖。
 
-每步一页：步骤序号与标题、说明、输入文本、带标注的截图。
+长步骤自动分页：步骤序号与标题、说明、输入文本、带标注的截图。
 封面页给出教程标题与步骤总数。
 """
 
@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 from ..models import Session, Step
 
@@ -58,7 +58,11 @@ def _draw_paragraph(draw: ImageDraw.ImageDraw, text: str, font, y: int, color=IN
 
 
 def render_step_page(
-    step: Step, screenshot: Path | None, page_size: tuple[int, int] | None = None
+    step: Step,
+    screenshot: Path | None,
+    page_size: tuple[int, int] | None = None,
+    *,
+    pages: list[Image.Image] | None = None,
 ) -> Image.Image:
     width, height = page_size or (PAGE_W, PAGE_H)
     page = Image.new("RGB", (width, height), BG)
@@ -73,11 +77,9 @@ def render_step_page(
     y = margin
     # 序号徽章 + 标题
     badge_r = 30 if width > 700 else 18
-    draw.ellipse(
-        [margin, y, margin + badge_r * 2, y + badge_r * 2], fill=ACCENT
-    )
+    draw.ellipse([margin, y, margin + badge_r * 2, y + badge_r * 2], fill=ACCENT)
     num = str(step.index)
-    num_font = _font(badge_r * 2 - 10)
+    num_font = _font(min(badge_r * 2 - 10, max(10, int(badge_r * 2.7 / len(num)))))
     left, top, right, bottom = draw.textbbox((0, 0), num, font=num_font)
     draw.text(
         (
@@ -97,17 +99,30 @@ def render_step_page(
     draw.line([(margin, y), (width - margin, y)], fill=RULE, width=2)
     y += int(28 if width > 700 else 16)
 
-    if step.description:
-        y = _draw_paragraph(draw, step.description, desc_font, y, INK)
-        y += int(14 if width > 700 else 8)
+    def next_page():
+        nonlocal draw, page, y
+        if pages is not None:
+            pages.append(page)
+        page = Image.new("RGB", (width, height), BG)
+        draw = ImageDraw.Draw(page)
+        draw.text((margin, margin), f"步骤 {step.index}（续）", font=small_font, fill=MUTED)
+        y = margin + 2 * small_font.size
 
     typed = step.typed_text()
-    if typed:
-        y = _draw_paragraph(draw, f"输入：{typed}", small_font, y, MUTED)
-        y += int(10 if width > 700 else 6)
-    if step.has_secret():
-        y = _draw_paragraph(draw, "（本步包含密码输入，内容已隐藏）", small_font, y, MUTED)
-        y += int(10 if width > 700 else 6)
+    for text, font, color in (
+        (step.description, desc_font, INK),
+        (f"输入：{typed}" if typed else "", small_font, MUTED),
+        ("（本步包含密码输入，内容已隐藏）" if step.has_secret() else "", small_font, MUTED),
+    ):
+        if not text:
+            continue
+        line_height = int(font.size * 1.6)
+        for line in _wrap(text, font, usable):
+            if y + line_height > height - margin and pages is not None:
+                next_page()
+            draw.text((margin, y), line, font=font, fill=color)
+            y += line_height
+        y += font.size // 2
 
     if screenshot is not None and screenshot.is_file():
         try:
@@ -116,6 +131,8 @@ def render_step_page(
         except OSError:
             shot = None
         if shot is not None:
+            if pages is not None and height - y - margin < min(shot.height, height // 4):
+                next_page()
             max_w, max_h = usable, height - y - margin
             ratio = min(max_w / shot.width, max_h / shot.height, 1.0)
             size = (
@@ -132,9 +149,7 @@ def render_step_page(
     return page
 
 
-def export_pdf(
-    session: Session, images: dict[int, Path], out_dir: Path
-) -> Path:
+def export_pdf(session: Session, images: dict[int, Path], out_dir: Path) -> Path:
     pages: list[Image.Image] = []
 
     # 封面
@@ -160,8 +175,28 @@ def export_pdf(
     )
     pages.append(cover)
 
+    cursor = MARGIN
+    text_page = None
     for step in session.steps:
-        pages.append(render_step_page(step, images.get(step.index)))
+        screenshot = images.get(step.index)
+        overflow = []
+        page = render_step_page(step, screenshot, pages=overflow)
+        if screenshot or overflow:
+            pages.extend(overflow)
+            pages.append(page)
+            text_page = None
+            continue
+        # 只合并完整的纯文字步骤，保留每个标题和正文之间的相对位置。
+        bounds = ImageChops.invert(page.convert("L")).getbbox()
+        bottom = bounds[3] if bounds else PAGE_H - MARGIN
+        block_height = bottom - MARGIN
+        if text_page is None or cursor + block_height > PAGE_H - MARGIN:
+            text_page = page
+            pages.append(page)
+            cursor = MARGIN
+        else:
+            text_page.paste(page.crop((0, MARGIN, PAGE_W, bottom)), (0, cursor))
+        cursor += block_height + 64
 
     path = out_dir / "guide.pdf"
     pages[0].save(

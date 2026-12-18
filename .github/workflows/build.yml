@@ -24,11 +24,22 @@ jobs:
           pip install -e ".[dev]"
       - name: Build exe
         run: pyinstaller snapstep.spec
+      - name: Verify offline demo and checksum
+        shell: pwsh
+        run: |
+          $demo = Join-Path $env:RUNNER_TEMP 'snapstep-demo'
+          $proc = Start-Process dist/SnapStep.exe -ArgumentList "demo --no-ai --format all --out `"$demo`"" -WindowStyle Hidden -PassThru
+          if (!$proc.WaitForExit(90000) -or $proc.ExitCode -ne 0) { throw 'Demo failed' }
+          foreach ($ext in 'md','html','pdf','docx') {
+            if (!(Test-Path "$demo/export/guide.$ext")) { throw "Missing guide.$ext" }
+          }
+          $hash = (Get-FileHash dist/SnapStep.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  SnapStep.exe" | Set-Content dist/SnapStep.exe.sha256 -Encoding ascii
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
           name: SnapStep-windows
-          path: dist/SnapStep.exe
+          path: dist/SnapStep.exe*
       - name: Prepare release notes
         if: startsWith(github.ref, 'refs/tags/v')
         run: python scripts/release_notes.py "${{ github.ref_name }}" --output release-notes.md
@@ -36,5 +47,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v3
         with:
-          files: dist/SnapStep.exe
+          files: |
+            dist/SnapStep.exe
+            dist/SnapStep.exe.sha256
+          make_latest: true
           body_path: release-notes.md

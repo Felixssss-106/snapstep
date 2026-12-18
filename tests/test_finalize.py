@@ -109,3 +109,38 @@ def test_first_step_never_filtered(tmp_path):
     rec.agg.session.steps = [Step(index=1, screenshot=same)]
     rec.finalize_session()
     assert len(rec.agg.session.steps) == 1
+
+
+def test_clipboard_prefers_loaded_popup_and_stops_before_next_action(tmp_path):
+    rec = _recorder(tmp_path)
+    step = Step(index=1, action="shortcut", shortcut="Win+V",
+                cand_immediate="empty.png", cand_settled="loaded.png")
+    assert rec._select_frame(step, None) == "loaded.png"
+    loaded = _img("green")
+
+    class Capture:
+        def grab_monitor(self, monitor):
+            raise AssertionError("The next action already closed the popup")
+
+    frame, _ = settle_grab(Capture(), {}, 1500, poll_ms=1,
+                           interrupted=lambda: True, initial=loaded)
+    assert frame is loaded
+
+
+def test_long_scroll_keeps_start_and_end_only(tmp_path):
+    rec = _recorder(tmp_path)
+    for i, amount in enumerate((6, 6, 18), 1):
+        a = save_screenshot(_img("black"), tmp_path, i, suffix="-imm")
+        b = save_screenshot(_img("white"), tmp_path, i, suffix="-set")
+        rec.agg.session.steps.append(Step(
+            index=i, action="scroll_down", window_title="ChatGPT", scroll_amount=amount,
+            click_x=100 * i, cand_immediate=a, cand_settled=b,
+        ))
+    session = rec.finalize_session()
+    assert [(s.scroll_phase, s.scroll_amount) for s in session.steps] == [("start", 30), ("end", 0)]
+    assert [s.screenshot for s in session.steps] == [
+        "images/step-01-imm.png", "images/step-03-set.png"
+    ]
+    assert len(list((tmp_path / "images").glob("*.png"))) == 2
+    saved = session.to_dict()
+    assert rec.finalize_session().to_dict() == saved

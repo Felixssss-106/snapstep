@@ -29,10 +29,12 @@ def export_markdown(
         title = _text(step.title or f"步骤 {step.index}")
         lines += [f"## {step.index}. {title}", ""]
         if step.description:
-            lines += [_text(step.description), ""]
+            lines += [_text(step.description).replace("\n", "  \n"), ""]
         typed = step.typed_text()
         if typed:
             lines += [f"输入：{_inline_code(typed)}", ""]
+        if step.has_secret():
+            lines += ["（本步包含密码输入，内容已隐藏）", ""]
         img = images.get(step.index)
         if img:
             rel = Path(os.path.relpath(img, out_dir)).as_posix()

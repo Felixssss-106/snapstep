@@ -1,11 +1,4 @@
-"""设计令牌与 QSS 主题（对应 design/shadcn 的 shadcn/ui Nova 预设）。
-
-Qt 的 QSS 不支持 oklch()，这里保存换算好的 sRGB 值；数值来源与
-design/shadcn/assets/shadcn.css 一一对应（neutral 主题 + Nova 风格）。
-浅色 / 深色各一套，跟随系统主题切换。
-
-注意：QSS 不支持 CSS 变量，所以模板里用 {token} 占位，按主题 format 展开。
-"""
+"""剪辑工作台默认采用深色主题，教程校对可单独使用浅色主题。"""
 
 from __future__ import annotations
 
@@ -16,39 +9,39 @@ REC_RED = "#F53F3F"  # 品牌录制红（与图标、导出模板一致）
 TOKENS: dict[str, dict[str, str]] = {
     "light": {
         "background": "#ffffff",
-        "foreground": "#0a0a0a",
+        "foreground": "#15171d",
         "card": "#ffffff",
         "popover": "#ffffff",
-        "primary": "#171717",
+        "primary": "#1d2028",
         "primary_foreground": "#fafafa",
-        "secondary": "#f5f5f5",
-        "muted": "#f5f5f5",
-        "muted_foreground": "#737373",
-        "accent": "#f5f5f5",
+        "secondary": "#eff2f6",
+        "muted": "#eff2f6",
+        "muted_foreground": "#626a79",
+        "accent": "#eff2f6",
         "destructive": "#e7000b",
         "destructive_bg": "#fee2e2",
         "destructive_hover": "#fecaca",
-        "border": "#e5e5e5",
-        "input": "#e5e5e5",
-        "ring": "#a1a1a1",
+        "border": "#dfe3eb",
+        "input": "#dfe3eb",
+        "ring": "#aeb5c3",
     },
     "dark": {
-        "background": "#0a0a0a",
+        "background": "#11151d",
         "foreground": "#fafafa",
-        "card": "#171717",
-        "popover": "#171717",
-        "primary": "#e5e5e5",
-        "primary_foreground": "#171717",
-        "secondary": "#262626",
-        "muted": "#262626",
-        "muted_foreground": "#a1a1a1",
-        "accent": "#262626",
+        "card": "#171c26",
+        "popover": "#202632",
+        "primary": "#3265da",
+        "primary_foreground": "#ffffff",
+        "secondary": "#2b2f39",
+        "muted": "#303a4b",
+        "muted_foreground": "#aeb5c3",
+        "accent": "#32466b",
         "destructive": "#ff6467",
         "destructive_bg": "#3b1516",
         "destructive_hover": "#4d1c1d",
-        "border": "#2e2e2e",
-        "input": "#2e2e2e",
-        "ring": "#737373",
+        "border": "#3d4351",
+        "input": "#465269",
+        "ring": "#709dff",
     },
 }
 
@@ -58,8 +51,13 @@ _BASE = Template(
                "Microsoft YaHei", "PingFang SC", sans-serif;
     font-size: 14px; color: $foreground; }
 /* 只有顶级容器负责底色；子控件一律透明，避免每个 QWidget 都刷一层灰底 */
-QDialog, QMainWindow, QMenu, QMessageBox { background: $popover; }
 QWidget { background: transparent; }
+QDialog, QMainWindow, QMenu, QMessageBox { background: $popover; }
+QWidget#workspace { background: $background; }
+QFrame#toolbar { border-bottom: 1px solid $border; }
+QWidget#stepsPanel { background: $popover; border-right: 1px solid $border; }
+QFrame#detailsPanel { background: $popover; border-left: 1px solid $border; }
+QLabel[muted="true"] { color: $muted_foreground; font-size: 12px; }
 QLabel { background: transparent; }
 QToolTip { background: $popover; color: $foreground; border: 1px solid $border;
            padding: 4px 8px; border-radius: 6px; }
@@ -71,7 +69,7 @@ QPushButton:hover { background: $muted; }
 QPushButton:disabled { color: $muted_foreground; opacity: .5; }
 QPushButton:default, QPushButton[primary="true"] {
     background: $primary; color: $primary_foreground; }
-QPushButton:default:hover, QPushButton[primary="true"]:hover { background: $foreground; }
+QPushButton:default:hover, QPushButton[primary="true"]:hover { background: #416ed6; color: white; }
 QPushButton[outline="true"] { border: 1px solid $border; }
 QPushButton[danger="true"] { background: $destructive_bg; color: $destructive; }
 QPushButton[danger="true"]:hover { background: $destructive_hover; }
@@ -92,7 +90,7 @@ QComboBox QAbstractItemView { background: $popover; border: 1px solid $border;
 QCheckBox { spacing: 8px; }
 QCheckBox::indicator { width: 18px; height: 18px; border-radius: 5px;
     border: 1px solid $input; background: transparent; }
-QCheckBox::indicator:checked { background: $primary; border-color: $primary;
+QCheckBox::indicator:checked { background: #3467d4; border-color: #3467d4;
     image: url(__CHECK_ICON__); }
 
 QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; border: 0; }
@@ -111,9 +109,9 @@ QMenu::separator { height: 1px; background: $border; margin: 4px -4px; }
 QTabWidget::pane { border: 0; }
 QTabWidget::tab-bar { left: 0; }
 QTabBar { background: $muted; border-radius: 8px; }
-QTabBar::tab { background: transparent; padding: 5px 10px; margin: 3px 2px 3px 3px;
+QTabBar::tab { background: transparent; padding: 7px 16px; margin: 3px 2px 3px 3px;
                border-radius: 6px; color: $muted_foreground; font-weight: 500; }
-QTabBar::tab:selected { background: $card; color: $foreground; }
+QTabBar::tab:selected { background: $primary; color: $primary_foreground; }
 QTabBar::tab:hover:!selected { color: $foreground; }
 
 QListWidget { background: transparent; border: 0; outline: 0; }
@@ -154,18 +152,7 @@ class TokenTemplate(Template):
 
 
 def current_theme() -> str:
-    """跟随系统主题；取不到时用浅色。"""
-    from PySide6.QtCore import Qt
-    from PySide6.QtWidgets import QApplication
-
-    app = QApplication.instance()
-    if app is None:
-        return "light"
-    try:
-        scheme = app.styleHints().colorScheme()
-    except Exception:
-        return "light"
-    return "dark" if scheme == Qt.ColorScheme.Dark else "light"
+    return "dark"
 
 
 def apply_theme(app, theme: str | None = None) -> str:

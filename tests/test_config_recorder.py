@@ -13,6 +13,7 @@ from snapstep.ui.tray import DEFAULT_HOTKEY, TrayApp, safe_hotkey, validate_hotk
 
 # ---------- Config ----------
 
+
 def test_config_roundtrip(tmp_path, monkeypatch):
     monkeypatch.setattr("snapstep.config.config_path", lambda: tmp_path / "config.json")
     cfg = Config()
@@ -55,9 +56,7 @@ def test_config_save_failure_preserves_previous_file(tmp_path, monkeypatch):
 def test_config_tolerant_load(tmp_path, monkeypatch):
     path = tmp_path / "config.json"
     path.write_text(
-        json.dumps(
-            {"hotkey": "<ctrl>+<f9>", "capture": {"filter_idle_clicks": True}}
-        ),
+        json.dumps({"hotkey": "<ctrl>+<f9>", "capture": {"filter_idle_clicks": True}}),
         encoding="utf-8",
     )
     monkeypatch.setattr("snapstep.config.config_path", lambda: path)
@@ -106,10 +105,13 @@ def test_config_non_object_root_falls_back_to_defaults(tmp_path, monkeypatch):
 
 # ---------- EventAggregator ----------
 
+
 def test_aggregator_clicks_and_typing():
     agg = EventAggregator()
     agg.begin_step(
-        click_x=500, click_y=300, monitor={"left": 0, "top": 0, "width": 1920, "height": 1080},
+        click_x=500,
+        click_y=300,
+        monitor={"left": 0, "top": 0, "width": 1920, "height": 1080},
         window_title="浏览器",
     )
     agg.append_text("关键词")
@@ -124,9 +126,7 @@ def test_aggregator_clicks_and_typing():
     assert steps[1].typed_runs[0].is_secret is True
 
 
-def test_recorder_keeps_right_click_scroll_and_enter_actions(
-    monkeypatch, tmp_path, fake_pynput
-):
+def test_recorder_keeps_right_click_scroll_and_enter_actions(monkeypatch, tmp_path, fake_pynput):
     from snapstep.recorder import Recorder
 
     cfg = Config()
@@ -151,6 +151,40 @@ def test_recorder_keeps_right_click_scroll_and_enter_actions(
     ]
     assert recorder.agg.session.steps[1].drag_end_x == 30
     assert recorder.agg.session.steps[2].action == "scroll_down"
+
+
+def test_scroll_direction_change_starts_a_new_step(monkeypatch, tmp_path, fake_pynput):
+    from snapstep.recorder import Recorder
+
+    cfg = Config()
+    cfg.privacy.privacy_mode = True
+    cfg.capture.capture_control_names = False
+    recorder = Recorder(cfg, out_dir=tmp_path)
+    monkeypatch.setattr("snapstep.recorder.active_window_title", lambda: "Editor")
+
+    recorder._on_scroll(10, 20, 0, -1)
+    recorder._on_scroll(10, 20, 0, 1)
+
+    assert [step.action for step in recorder.agg.session.steps] == [
+        "scroll_down",
+        "scroll_up",
+    ]
+
+
+def test_double_left_click_is_one_double_click_step(monkeypatch, tmp_path, fake_pynput):
+    from snapstep.recorder import Recorder
+
+    cfg = Config()
+    cfg.privacy.privacy_mode = True
+    cfg.capture.capture_control_names = False
+    recorder = Recorder(cfg, out_dir=tmp_path)
+    monkeypatch.setattr("snapstep.recorder.active_window_title", lambda: "Editor")
+
+    for _ in range(2):
+        recorder._on_click(10, 20, fake_pynput.mouse.Button.left, True)
+        recorder._on_click(10, 20, fake_pynput.mouse.Button.left, False)
+
+    assert [step.action for step in recorder.agg.session.steps] == ["double_click"]
 
 
 def test_recorder_pause_ignores_actions_and_resume_records_again(
@@ -208,9 +242,45 @@ def test_recorder_records_shortcuts_without_treating_them_as_text(
     assert all(not step.typed_runs for step in steps)
 
 
-def test_shift_letter_and_plain_typing_are_not_shortcuts(
-    monkeypatch, tmp_path, fake_pynput
+@pytest.mark.parametrize(
+    "letter, expected",
+    [
+        ("s", "Ctrl+S"),
+        ("a", "Ctrl+A"),
+        ("c", "Ctrl+C"),
+        ("v", "Ctrl+V"),
+        ("z", "Ctrl+Z"),
+        ("y", "Ctrl+Y"),
+        ("x", "Ctrl+X"),
+        ("f", "Ctrl+F"),
+    ],
+)
+def test_windows_control_character_shortcuts_are_recorded_by_letter(
+    monkeypatch, tmp_path, fake_pynput, letter, expected
 ):
+    from snapstep.recorder import Recorder
+
+    recorder = Recorder(Config(), out_dir=tmp_path)
+    monkeypatch.setattr("snapstep.recorder.active_window_title", lambda: "Editor")
+    recorder._on_key_press(fake_pynput.keyboard.Key.ctrl_l)
+    recorder._on_key_press(SimpleNamespace(char=chr(ord(letter) - 96), vk=ord(letter.upper())))
+
+    assert recorder.agg.session.steps[0].shortcut == expected
+
+
+def test_space_is_preserved_in_typed_text(monkeypatch, tmp_path, fake_pynput):
+    from snapstep.recorder import Recorder
+
+    recorder = Recorder(Config(), out_dir=tmp_path)
+    monkeypatch.setattr("snapstep.recorder.active_window_title", lambda: "Editor")
+    recorder._on_key_press(fake_pynput.keyboard.Key.space)
+    recorder._on_key_press(fake_pynput.keyboard.alnum("x"))
+    recorder._flush_typing()
+
+    assert recorder.agg.session.steps[0].typed_text() == " x"
+
+
+def test_shift_letter_and_plain_typing_are_not_shortcuts(monkeypatch, tmp_path, fake_pynput):
     from snapstep.recorder import Recorder
 
     cfg = Config()
@@ -306,35 +376,6 @@ def test_recorder_adds_pause_note(monkeypatch, tmp_path, fake_pynput):
     assert step.description == "这里稍后在发布页确认权限"
 
 
-@pytest.fixture
-def fake_pynput(monkeypatch):
-    keyboard = ModuleType("pynput.keyboard")
-    keys = SimpleNamespace(
-        left=object(), right=object(), middle=object(),
-        enter=object(), tab=object(), esc=object(), up=object(), down=object(),
-        delete=object(), home=object(), end=object(), page_up=object(),
-        page_down=object(), space=object(), shift=object(), ctrl=object(),
-        alt=object(), cmd=object(), shift_l=object(), ctrl_l=object(),
-        alt_l=object(), cmd_l=object(), shift_r=object(), ctrl_r=object(),
-        alt_r=object(), cmd_r=object(), backspace=object(),
-    )
-    keyboard.Key = keys
-    keyboard.Listener = object
-    keyboard.GlobalHotKeys = lambda _mapping: SimpleNamespace(start=lambda: None)
-    keyboard.alnum = lambda char: SimpleNamespace(char=char, name=None)
-    mouse = ModuleType("pynput.mouse")
-    mouse.Button = SimpleNamespace(left=keys.left, right=keys.right, middle=keys.middle)
-    mouse.Listener = object
-    mouse.Controller = lambda: SimpleNamespace(position=(100, 200))
-    pynput = ModuleType("pynput")
-    pynput.keyboard = keyboard
-    pynput.mouse = mouse
-    monkeypatch.setitem(sys.modules, "pynput", pynput)
-    monkeypatch.setitem(sys.modules, "pynput.keyboard", keyboard)
-    monkeypatch.setitem(sys.modules, "pynput.mouse", mouse)
-    return SimpleNamespace(keyboard=keyboard, mouse=mouse)
-
-
 def test_aggregator_typing_before_click_creates_step():
     agg = EventAggregator()
     agg.append_text("前置输入")
@@ -392,6 +433,7 @@ def test_hotkey_mapping_drops_duplicates():
 
 # ---------- 热键校验 ----------
 
+
 def test_validate_hotkey_accepts_good():
     assert validate_hotkey("<ctrl>+<alt>+s")
     assert validate_hotkey("<shift>+<f5>")
@@ -425,9 +467,7 @@ def test_hotkey_conflict_starts_pynput_fallback(monkeypatch):
     pynput.keyboard = SimpleNamespace(GlobalHotKeys=lambda _mapping: FakeListener())
     monkeypatch.setitem(sys.modules, "pynput", pynput)
 
-    tray = SimpleNamespace(
-        config=Config(), _hotkey=None, _hotkey_extra=None, _hotkey_status=""
-    )
+    tray = SimpleNamespace(config=Config(), _hotkey=None, _hotkey_extra=None, _hotkey_status="")
     tray._try_register_hotkey = lambda: False
     tray._start_extra_hotkeys = lambda: False
     tray._start_pynput_all = lambda: TrayApp._start_pynput_all(tray)
@@ -452,3 +492,120 @@ def test_windows_hotkey_registration_conflict_is_reported(monkeypatch):
     tray = SimpleNamespace(config=SimpleNamespace(hotkey="<ctrl>+<alt>+q"))
 
     assert TrayApp._try_register_hotkey(tray) is False
+
+
+def test_selection_requires_moving_border(monkeypatch, tmp_path, fake_pynput):
+    from PIL import Image, ImageDraw
+
+    from snapstep.capture import ScreenCapture, SelectionProbe
+    from snapstep.recorder import Recorder
+
+    def frame(self, monitor):
+        image = Image.new("RGB", (monitor["width"], monitor["height"]), "white")
+        ImageDraw.Draw(image).rectangle((5, 5, image.width - 6, image.height - 6), outline="blue")
+        return image
+
+    assert not SelectionProbe.has_border(Image.new("RGB", (100, 100), "white"))
+    monitor = dict(left=-800, top=0, width=800, height=600)
+    monkeypatch.setattr(ScreenCapture, "monitor_for_point", lambda *args: monitor)
+    monkeypatch.setattr(ScreenCapture, "grab_monitor", frame)
+    recorder = Recorder(Config(), out_dir=tmp_path)
+    monkeypatch.setattr(recorder, "_capture_step", lambda *args, **kwargs: None)
+    button = fake_pynput.mouse.Button.left
+    recorder._on_click(-50, 200, button, True)
+    recorder._probe.sample(-100, 100)
+    assert not recorder._probe.detected
+    recorder._probe.sample(-170, 70)
+    recorder._on_click(-170, 70, button, False)
+    assert recorder.agg.session.steps[0].action == "select_rect"
+    recorder.config.privacy.privacy_mode = True
+    recorder._on_click(10, 10, button, True)
+    assert recorder._probe is None
+    recorder._on_click(100, 100, button, False)
+    assert recorder.agg.session.steps[-1].action == "drag"
+
+
+def test_scroll_and_double_click_boundaries(monkeypatch, tmp_path, fake_pynput):
+    from snapstep.recorder import Recorder
+    from snapstep.writer import TemplateWriter
+
+    rec = Recorder(Config(), out_dir=tmp_path)
+    monkeypatch.setattr(rec, "_capture_step", lambda *args, **kwargs: None)
+    for title in ("A", "B"):
+        monkeypatch.setattr("snapstep.recorder.active_window_title", lambda title=title: title)
+        for pressed in [True, False]:
+            rec._on_click(20, 20, fake_pynput.mouse.Button.left, pressed)
+    for dx in (0, 1, 2, -1):
+        rec._on_scroll(10, 10, dx, 0)
+    rec.config.capture.filter_idle_clicks = True
+    session = rec.finalize_session()
+    assert [s.action for s in session.steps] == [
+        "left_click",
+        "left_click",
+        "scroll_right",
+        "scroll_left",
+    ]
+    TemplateWriter().write(session)
+    assert "3 格" in session.steps[2].description
+
+
+def test_secret_and_chinese_runs(monkeypatch, tmp_path, fake_pynput):
+    from snapstep.recorder import Recorder
+
+    rec = Recorder(Config(), out_dir=tmp_path)
+    for text, secret in [("测试", False), ("fakepassword", True)]:
+        monkeypatch.setattr(
+            "snapstep.privacy.focused_control_is_password", lambda secret=secret: secret
+        )
+        for char in text:
+            key = fake_pynput.keyboard.alnum(char)
+            rec._on_key_press(key)
+            rec._on_key_release(key)
+        rec._flush_typing()
+    step = rec.agg.session.steps[0]
+    assert step.typed_text() == "测试"
+    assert step.has_secret() and "fakepassword" not in repr(step)
+
+
+def test_drag_probe_allows_one_frame_of_repaint_lag(monkeypatch):
+    from PIL import Image, ImageDraw
+
+    from snapstep.capture import ScreenCapture, SelectionProbe
+
+    monitor = dict(left=0, top=0, width=800, height=600)
+    monkeypatch.setattr(ScreenCapture, "monitor_for_point", lambda *args: monitor)
+
+    def delayed_frame(self, region):
+        image = Image.new("RGB", (region["width"], region["height"]), "white")
+        previous = image.width - 11 - 40
+        if previous:
+            ImageDraw.Draw(image).rectangle((5, 5, previous + 5, previous + 5), outline="blue")
+        return image
+
+    monkeypatch.setattr(ScreenCapture, "grab_monitor", delayed_frame)
+    probe = SelectionProbe(20, 20)
+    probe.sample(60, 60)
+    probe.sample(100, 100)
+    assert not probe.detected
+    probe.sample(140, 140)
+    assert probe.detected
+
+
+def test_record_committed_chinese_instead_of_composition(monkeypatch, tmp_path, fake_pynput):
+    from snapstep.privacy import EditSnapshot, inserted_text
+    from snapstep.recorder import Recorder
+
+    rec = Recorder(Config(), out_dir=tmp_path)
+    before = EditSnapshot((8, 12), "已有内容。")
+    after = EditSnapshot((8, 12), "已有内容，你优化一下。")
+    values = iter([before, after])
+    monkeypatch.setattr("snapstep.privacy.focused_edit_snapshot", lambda: next(values))
+    monkeypatch.setattr("snapstep.privacy.focused_control_is_password", lambda: False)
+    for char in ",niyohuayx1":
+        key = fake_pynput.keyboard.alnum(char)
+        rec._on_key_press(key)
+        rec._on_key_release(key)
+    rec._flush_typing()
+    assert rec.agg.session.steps[0].typed_text() == "，你优化一下"
+    assert inserted_text(before, EditSnapshot((9, 13), "其他窗口")) is None
+    assert "已有内容" not in repr(rec.agg.session)

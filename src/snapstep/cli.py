@@ -1,10 +1,10 @@
 """命令行入口。
 
-    snapstep            启动托盘 GUI（默认）
-    snapstep record     命令行录制，回车结束
-    snapstep export     导出已有会话
-    snapstep config     查看/修改配置
-    snapstep demo       生成一份示例教程（无需录制，验证安装）
+snapstep            启动托盘 GUI（默认）
+snapstep record     命令行录制，回车结束
+snapstep export     导出已有会话
+snapstep config     查看/修改配置
+snapstep demo       生成一份示例教程（无需录制，验证安装）
 """
 
 from __future__ import annotations
@@ -49,7 +49,9 @@ def resolve_export_dir(
     return candidate
 
 
-def _run_media_sources(session: Session, session_dir: Path, cfg: Config) -> None:
+def _run_media_sources(
+    session: Session, session_dir: Path, cfg: Config, *, allow_ai: bool = True
+) -> None:
     """导出前的可选增强：讲解语音转写挂到步骤、视觉模型补控件名。
 
     两者都只在用户显式开启时执行，失败一律安静降级。
@@ -70,7 +72,7 @@ def _run_media_sources(session: Session, session_dir: Path, cfg: Config) -> None
         if transcript.available and transcript.text:
             session.narration = transcript.text
 
-    if cfg.api.vision and cfg.ai_enabled():
+    if allow_ai and cfg.api.vision and cfg.ai_enabled():
         from .vision import describe_step_image
         from .writer import AIWriter
 
@@ -122,8 +124,8 @@ def generate_and_export(
     """生成文案并导出。CLI 与 GUI 共用。返回 (writer 名称, 导出文件列表)。"""
     from .export import export_session
 
-    _run_media_sources(session, session_dir, cfg)
     use_ai = cfg.ai_enabled() if use_ai is None else (use_ai and cfg.ai_enabled())
+    _run_media_sources(session, session_dir, cfg, allow_ai=use_ai)
     ai = (
         AIWriter(
             cfg.api.base_url,
@@ -168,6 +170,7 @@ def cmd_record(args, cfg: Config) -> int:
     recorder.on_step_captured = lambda step: print(
         f"  [步骤 {step.index}] {step.window_title or '未知窗口'}"
     )
+    recorder.on_warning = print
     recorder.start()
     try:
         input()
@@ -176,9 +179,17 @@ def cmd_record(args, cfg: Config) -> int:
     session, session_dir = recorder.stop_and_save()
     print(f"\n录制完成：{len(session.steps)} 个步骤 → {session_dir}")
 
-    used, paths = generate_and_export(
-        session, session_dir, cfg, fmt=args.format, use_ai=not args.no_ai
-    )
+    try:
+        used, paths = generate_and_export(
+            session,
+            session_dir,
+            cfg,
+            fmt=args.format,
+            use_ai=not args.no_ai,
+        )
+    except Exception as exc:
+        _print_export_error(exc)
+        return 1
     _print_export_result(used, paths)
     return 0
 
@@ -189,9 +200,18 @@ def cmd_export(args, cfg: Config) -> int:
         print(f"错误：{session_dir} 下没有 session.json", file=sys.stderr)
         return 1
     session = Session.load(session_dir)
-    used, paths = generate_and_export(
-        session, session_dir, cfg, fmt=args.format, use_ai=not args.no_ai
-    )
+    try:
+        used, paths = generate_and_export(
+            session,
+            session_dir,
+            cfg,
+            fmt=args.format,
+            use_ai=not args.no_ai,
+            out_dir=Path(args.out) if args.out else None,
+        )
+    except Exception as exc:
+        _print_export_error(exc)
+        return 1
     _print_export_result(used, paths)
     return 0
 
@@ -203,6 +223,15 @@ def _print_export_result(used: str, paths: list[Path]) -> None:
         print("文案：本地模板（AI 未配置或调用失败，已自动兜底）")
     for path in paths:
         print(f"已导出：{path}")
+
+
+def _print_export_error(error: Exception) -> None:
+    from .export import ExportError
+
+    print(f"导出失败：{error}", file=sys.stderr)
+    if isinstance(error, ExportError):
+        for path in error.paths:
+            print(f"已成功导出：{path}", file=sys.stderr)
 
 
 def cmd_config(args, cfg: Config) -> int:
@@ -282,8 +311,8 @@ def _set_key(cfg: Config, key: str, value: str) -> None:
             raise ValueError("api.protocol 仅支持 openai 或 anthropic")
         if key == "api.language" and value.lower() not in ("zh", "en"):
             raise ValueError("api.language 仅支持 zh 或 en")
-        if key == "export.format" and value.lower() not in ("md", "html", "docx"):
-            raise ValueError("export.format 仅支持 md、html 或 docx")
+        if key == "export.format" and value.lower() not in ("md", "html", "docx", "pdf"):
+            raise ValueError("export.format 仅支持 md、html、docx 或 pdf")
         lower_keys = ("api.protocol", "api.language", "export.format")
         normalized = value.lower() if key in lower_keys else value
         setattr(target, leaf, normalized)
@@ -300,13 +329,15 @@ def _valid_keys(cfg: Config) -> list[str]:
 def cmd_demo(args, cfg: Config) -> int:
     session = _build_demo_session()
     # 默认输出到用户主目录：相对路径会在 system32 等只读目录里炸掉
-    session_dir = (
-        Path(args.out).expanduser() if args.out else Path.home() / "snapstep-demo"
-    )
+    session_dir = Path(args.out).expanduser() if args.out else Path.home() / "snapstep-demo"
     _render_demo_screenshots(session, session_dir)
-    used, paths = generate_and_export(
-        session, session_dir, cfg, fmt=args.format, use_ai=not args.no_ai
-    )
+    try:
+        used, paths = generate_and_export(
+            session, session_dir, cfg, fmt=args.format, use_ai=not args.no_ai
+        )
+    except Exception as exc:
+        _print_export_error(exc)
+        return 1
     print(f"示例会话已生成：{session_dir}")
     _print_export_result(used, paths)
     return 0
@@ -399,12 +430,12 @@ def main(argv: list[str] | None = None) -> int:
 
     p_record = sub.add_parser("record", help="开始录制，回车结束")
     p_record.add_argument("--out", help="会话输出目录（默认 ~/.snapstep/sessions/<时间戳>）")
-    p_record.add_argument("--format", choices=["md", "html", "docx", "all"], help="导出格式")
+    p_record.add_argument("--format", choices=["md", "html", "docx", "pdf", "all"], help="导出格式")
     p_record.add_argument("--no-ai", action="store_true", help="跳过 AI 文案，直接用本地模板")
 
     p_export = sub.add_parser("export", help="导出已有会话")
     p_export.add_argument("session_dir", help="会话目录（含 session.json）")
-    p_export.add_argument("--format", choices=["md", "html", "docx", "all"])
+    p_export.add_argument("--format", choices=["md", "html", "docx", "pdf", "all"])
     p_export.add_argument("--out", help="导出目录（默认 <会话>/export）")
     p_export.add_argument("--no-ai", action="store_true")
 
@@ -417,7 +448,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p_demo = sub.add_parser("demo", help="生成示例教程，验证安装")
     p_demo.add_argument("--out", help="输出目录（默认 ~/snapstep-demo）")
-    p_demo.add_argument("--format", choices=["md", "html", "docx", "all"])
+    p_demo.add_argument("--format", choices=["md", "html", "docx", "pdf", "all"])
     p_demo.add_argument("--no-ai", action="store_true")
 
     args = parser.parse_args(argv)

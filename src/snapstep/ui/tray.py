@@ -6,7 +6,7 @@ import sys
 import threading
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import QEventLoop, QObject, Qt, Signal
 from PySide6.QtGui import QAction, QIcon
 
 from ..hotkeys import DEFAULT_HOTKEY, safe_hotkey, validate_hotkey
@@ -63,14 +63,17 @@ class TrayApp(QObject):
     toggle_requested = Signal()
     pause_requested = Signal()
     note_requested = Signal()
+    recording_warning = Signal(str)
     step_captured = Signal(object)
     update_check_finished = Signal(object)
+    work_finished = Signal()
 
     def __init__(self) -> None:
         QObject.__init__(self)
         self.toggle_requested.connect(self.toggle)
         self.pause_requested.connect(self._toggle_pause)
         self.note_requested.connect(self._add_note)
+        self.recording_warning.connect(lambda text: self.tray.showMessage("录制提示", text))
         self.step_captured.connect(self._on_step)
         from PySide6.QtGui import QAction, QIcon
         from PySide6.QtWidgets import (
@@ -83,7 +86,7 @@ class TrayApp(QObject):
 
         from ..config import load_config
         from .theme import apply_theme
-        from .widgets import Capsule, NotePopover, Toast
+        from .widgets import Capsule, NotePopover, ProgressCard, Toast
 
         self.app = QApplication.instance() or QApplication(sys.argv)
         self.app.setQuitOnLastWindowClosed(False)
@@ -97,6 +100,8 @@ class TrayApp(QObject):
         self.last_session_dir: Path | None = None
         self._hotkey = None  # pynput GlobalHotKeys 实例
         self._hotkey_status = "全局快捷键尚未启动。"
+        self._busy = False
+        self.progress = ProgressCard()
         self.capsule = Capsule()
         self.toast = Toast()
         self._note_popover = NotePopover()
@@ -121,6 +126,8 @@ class TrayApp(QObject):
 
         self.menu_recent = QMenu("最近的教程", self.menu)
         self.menu_recent.aboutToShow.connect(self._fill_recent_menu)
+        self.action_recent_edit = QAction("继续编辑上次录制", self.menu_recent)
+        self.action_recent_edit.triggered.connect(self._edit_last)
         self.action_recent_open = QAction("打开会话文件夹", self.menu_recent)
         self.action_recent_open.triggered.connect(self._open_sessions_dir)
         self.action_recent_export = QAction("导出上次会话", self.menu_recent)
@@ -181,11 +188,15 @@ class TrayApp(QObject):
         self.action_pause.setVisible(recording)
         self.action_note.setVisible(recording)
         self.action_toggle.setText("停止录制" if recording else "开始录制")
-        recording = self.recorder is not None
+        self.action_toggle.setEnabled(not self._busy)
+        self.action_recent_edit.setEnabled(not self._busy and not recording)
+        self.action_recent_export.setEnabled(not self._busy and not recording)
+        self.action_settings.setEnabled(not self._busy)
+        self.action_quit.setEnabled(not self._busy)
         prefix = "SnapStep · 正在录制" if recording else "SnapStep"
         if recording and self.recorder.paused:
             prefix = "SnapStep · 已暂停"
-        self.menu_status.setText(prefix)
+        self.menu_status.setText("SnapStep · 正在处理教程" if self._busy else prefix)
         self.action_toggle.setShortcut(display_hotkey(self.config.hotkey))
         self.action_pause.setShortcut(display_hotkey(self.config.pause_hotkey))
         self.action_note.setShortcut(display_hotkey(self.config.note_hotkey))
@@ -209,6 +220,7 @@ class TrayApp(QObject):
             )
             self.menu_recent.addAction(action)
         self.menu_recent.addSeparator()
+        self.menu_recent.addAction(self.action_recent_edit)
         self.menu_recent.addAction(self.action_recent_open)
         self.menu_recent.addAction(self.action_recent_export)
 
@@ -221,6 +233,8 @@ class TrayApp(QObject):
     # ---------- 录制 ----------
 
     def toggle(self) -> None:
+        if self._busy or self._note_popover.isVisible():
+            return
         if self.recorder is None:
             self._start_recording()
         else:
@@ -234,7 +248,17 @@ class TrayApp(QObject):
 
         self.config = load_config()
         self.recorder = Recorder(self.config)
+        self.recorder.on_warning = self.recording_warning.emit
         self.recorder.on_step_captured = self.step_captured.emit
+        self.recorder.excluded_window = int(self.capsule.widget.winId())
+        if sys.platform == "win32":
+            import ctypes
+
+            # 录制条和整理提示只在本机显示，避免覆盖教程内的操作目标。
+            for window in (self.capsule.widget, self.progress):
+                ctypes.windll.user32.SetWindowDisplayAffinity(
+                    ctypes.c_void_p(int(window.winId())), 0x11
+                )
         try:
             self.recorder.start()
         except Exception as exc:
@@ -252,7 +276,10 @@ class TrayApp(QObject):
         self.tray.setToolTip("SnapStep — 录制中")
         self.tray.setIcon(QIcon(_tray_icon_path(True)))
         self._refresh_menu()
-        self.capsule.show()
+        self.capsule.show(
+            opacity=self.config.capture.capsule_opacity,
+            avoid=self.config.capture.capsule_avoid,
+        )
 
     def _toggle_pause(self) -> None:
         if self.recorder is None:
@@ -271,7 +298,7 @@ class TrayApp(QObject):
         self._refresh_menu()
 
     def _add_note(self) -> None:
-        if self.recorder is None:
+        if self.recorder is None or self._note_popover.isVisible():
             return
         from PySide6.QtWidgets import QSystemTrayIcon
 
@@ -296,29 +323,63 @@ class TrayApp(QObject):
             if auto_paused and self.recorder is not None and self.recorder.paused:
                 self._toggle_pause()
 
-    def _stop_recording(self) -> None:
-        if self.recorder is None:
-            return
-        from PySide6.QtGui import QIcon
+    def _background(self, operation):
+        """让 Qt 继续处理绘制和窗口消息，所有 QWidget 操作都在主线程。"""
+        loop = QEventLoop()
+        result = None
+        error = None
 
-        session, session_dir = self.recorder.stop_and_save()
+        def run():
+            nonlocal result, error
+            try:
+                result = operation()
+            except Exception as exc:
+                error = exc
+            finally:
+                self.work_finished.emit()
+
+        self.work_finished.connect(loop.quit, Qt.QueuedConnection)
+        try:
+            threading.Thread(target=run).start()
+            loop.exec()
+        finally:
+            self.work_finished.disconnect(loop.quit)
+        if error is not None:
+            raise error
+        return result
+
+    def _stop_recording(self) -> None:
+        if self.recorder is None or self._busy:
+            return
+        recorder = self.recorder
         self.recorder = None
-        self.last_session_dir = session_dir
-        self.action_toggle.setText("开始录制")
+        self._busy = True
+        self.capsule.hide()
+        self.toast.hide()
         self.action_pause.setText("暂停录制")
         self.tray.setIcon(QIcon(_tray_icon_path(False)))
         self.tray.setToolTip("SnapStep — 录屏生成图文教程")
-        self.capsule.hide()
         self._refresh_menu()
+        session_dir = recorder.session_dir
+        if recorder.video:
+            self.progress.stage("录制已结束，正在提取画面", "正在根据操作时间选图并保存本地视频。")
+        else:
+            self.progress.stage("录制已结束，正在整理截图", "筛选画面，合并连续滚动并保存录制。")
         try:
-            from ..cli import draft_copy, generate_and_export
+            session, session_dir = self._background(recorder.stop_and_save)
+            self.last_session_dir = session_dir
+            from PySide6.QtWidgets import QDialog
+
+            from ..cli import draft_copy
             from ..models import Session
             from .session_editor import SessionEditorDialog
 
+            self.progress.stage(
+                "正在生成步骤说明", f"共 {len(session.steps)} 步，稍后可核对文字和截图。"
+            )
             editable_session = Session.from_dict(session.to_dict())
-            # 设计交接 6.2 方案 1：先跑一次文案，让整理窗口显示可编辑初稿
             try:
-                draft_copy(editable_session, session_dir, self.config)
+                self._background(lambda: draft_copy(editable_session, session_dir, self.config))
             except Exception as exc:
                 log_error(f"draft copy failed, editor shows blank fields: {exc}")
             editor = SessionEditorDialog(
@@ -327,28 +388,52 @@ class TrayApp(QObject):
                 allow_capture=not self.config.privacy.privacy_mode,
                 config=self.config,
             )
-            if editor.exec() == editor._dialog.Accepted:
-                session = editable_session
+            if recorder.video and recorder.video.error:
+                editor.status_label.setText(recorder.video.error)
+            elif recorder.warning:
+                editor.status_label.setText(recorder.warning)
+            self.progress.hide()
+            if editor.exec() == QDialog.DialogCode.Accepted:
+                self._export(session_dir, editable_session)
+        except Exception as exc:
+            self._report_failure(exc, session_dir)
+        finally:
+            self.progress.hide()
+            self._busy = False
+            self._refresh_menu()
 
-            used, paths = generate_and_export(session, session_dir, self.config)
-            note = "AI 文案" if used == "ai" else "本地模板"
-            target = paths[0].parent if paths else session_dir
-            self.toast.show(
-                f"{paths[0].name if paths else '导出完成'} · {target}",
-                lambda: self._open_session(target),
-            )
-            log_info(f"export finished ({note})")
-        except Exception as exc:  # 导出失败也不丢会话
-            from PySide6.QtWidgets import QSystemTrayIcon
+    def _export(self, session_dir, session=None) -> None:
+        from ..cli import generate_and_export
+        from ..models import Session
 
-            self.tray.showMessage(
-                "导出失败",
-                f"{exc}\n会话已保存在 {session_dir}",
-                QSystemTrayIcon.Critical,
-                8000,
+        fmt = self.config.export.format.upper()
+        self.progress.stage("正在导出教程", f"正在标注截图并写入 {fmt} 文件，完成后可打开文件夹。")
+        used, paths = self._background(
+            lambda: generate_and_export(
+                session or Session.load(session_dir), session_dir, self.config
             )
+        )
+        target = paths[0].parent if paths else session_dir
+        self.toast.show(
+            f"{paths[0].name if paths else '导出完成'} · {target}",
+            lambda: self._open_session(target),
+        )
+        log_info(f"export finished ({used})")
+
+    def _report_failure(self, exc, session_dir) -> None:
+        from PySide6.QtWidgets import QSystemTrayIcon
+
+        from ..export import ExportError
+
+        message = f"{exc}\n录制目录：{session_dir}"
+        if isinstance(exc, ExportError) and exc.paths:
+            message += "\n已生成：\n" + "\n".join(map(str, exc.paths))
+        log_error(f"session processing failed: {exc}")
+        self.tray.showMessage("教程处理失败", message, QSystemTrayIcon.Critical, 8000)
 
     def _on_step(self, step) -> None:
+        if self.recorder is None:
+            return
         self.tray.setToolTip(f"SnapStep — 已捕获 {step.index} 步")
         self.capsule.set_steps(step.index)
 
@@ -578,32 +663,66 @@ class TrayApp(QObject):
         candidates = sorted(sessions_dir().glob("*/session.json"))
         return candidates[-1].parent if candidates else None
 
+    def _edit_last(self):
+        from PySide6.QtWidgets import QDialog
+
+        from ..models import Session
+        from ..writer import TemplateWriter
+        from .session_editor import SessionEditorDialog
+
+        directory = self._find_last_session()
+        if self._busy or self.recorder:
+            return
+        if not directory:
+            self.tray.showMessage("SnapStep", "还没有可编辑的录制。")
+            return
+        self._busy = True
+        self._refresh_menu()
+        try:
+            session = Session.load(directory)
+            if session.interrupted:
+                from ..video import recover_draft
+
+                self.progress.stage("正在恢复录制", "从本机录像中提取可用画面。")
+                missing = self._background(
+                    lambda: recover_draft(directory, session, self.config.capture)
+                )
+                self.progress.hide()
+                self.tray.showMessage(
+                    "已恢复草稿", f"共 {len(session.steps)} 步，{missing} 步无截图。"
+                )
+            TemplateWriter(self.config.api.language).write(session)
+            editor = SessionEditorDialog(session, directory, not self.config.privacy.privacy_mode,
+                                         config=self.config)
+            if editor.exec() == QDialog.DialogCode.Accepted:
+                self._export(directory, session)
+        except Exception as exc:
+            self._report_failure(exc, directory)
+        finally:
+            self.progress.hide()
+            self._busy = False
+            self._refresh_menu()
+
     def _export_last(self) -> None:
         from PySide6.QtWidgets import QSystemTrayIcon
 
+        if self._busy or self.recorder is not None:
+            return
         target = self._find_last_session()
         if target is None:
             self.tray.showMessage("SnapStep", "还没有可导出的会话", QSystemTrayIcon.Warning, 4000)
             return
-        from ..cli import generate_and_export
-        from ..models import Session
-
+        self._busy = True
+        self.toast.hide()
+        self._refresh_menu()
         try:
-            session = Session.load(target)
-            used, paths = generate_and_export(session, target, self.config)
+            self._export(target)
         except Exception as exc:
-            self.tray.showMessage(
-                "导出失败", f"{exc}\n会话仍保存在 {target}",
-                QSystemTrayIcon.Critical, 8000
-            )
-            return
-        note = "AI 文案" if used == "ai" else "本地模板"
-        target = paths[0].parent if paths else target
-        self.toast.show(
-            f"{paths[0].name if paths else '导出完成'} · {target}",
-            lambda: self._open_session(target),
-        )
-        log_info(f"re-export finished ({note})")
+            self._report_failure(exc, target)
+        finally:
+            self.progress.hide()
+            self._busy = False
+            self._refresh_menu()
 
     def _open_settings(self) -> None:
         from PySide6.QtWidgets import QSystemTrayIcon
