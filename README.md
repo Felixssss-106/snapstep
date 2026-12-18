@@ -15,6 +15,8 @@ SnapStep 在后台监听你的鼠标和键盘：点击、拖动、滚轮和常�
 停止录制后，一份带序号截图的图文教程就生成好了 —— 支持 **Markdown / HTML / Word**，
 可选接入大模型把文案写得更自然。**开源版 Scribe / Tango 平替，数据完全保存在本地。**
 
+![SnapStep v0.3.0 编辑器](docs/screenshots/snapstep-editor-v030.png)
+
 ---
 
 ## ✨ 特性
