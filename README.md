@@ -17,6 +17,11 @@ SnapStep 在后台监听你的鼠标和键盘：点击、拖动、滚轮和常�
 
 ![SnapStep v0.3.0 编辑器](docs/screenshots/snapstep-editor-v030.png)
 
+v0.3.1 支持在「设置 → 界面语言」切换简体中文 / English，保存后立即生效。
+Choose Chinese or English under Settings → Interface language, then save to apply.
+
+![SnapStep v0.3.1 English editor](docs/screenshots/snapstep-editor-v031-en.png)
+
 ---
 
 ## ✨ 特性

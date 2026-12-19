@@ -3,6 +3,27 @@
 所有显著变更记录在本文件。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.3.1] - 2026-12-19
+
+在「设置 → 界面语言」选择 `简体中文` 或 `English`，保存后立即生效，重启后保留选择。
+
+Select `简体中文` or `English` under Settings → Interface language, then save. The selection takes effect immediately and persists across restarts.
+
+### Added
+
+- 新增英文界面，覆盖设置、托盘菜单、录制悬浮窗、备注、编辑器、时间轴、最近教程及导出提示。
+- 界面语言和教程文案语言分别保存，可在「AI 文案」页单独选择教程语言。已有配置默认使用中文界面。
+- 增加与 v0.3.0 示例相同录制素材和剪辑布局的英文编辑器截图。
+- Add an English interface for settings, the tray menu, recording controls, notes, the editor, the timeline, recent guides, and export notifications.
+- Save the interface language and guide content language independently. Configure guide content under AI Writing. Existing installations default to Chinese.
+
+### Fixed
+
+- 英文按钮和字段标签按文字长度适配，步骤数量使用英文单复数，最近教程日期随界面语言显示。
+- Adjust controls to fit English labels and localize step counts and recent guide dates.
+
+![SnapStep v0.3.1 English editor](https://raw.githubusercontent.com/Felixssss-106/snapstep/v0.3.1/docs/screenshots/snapstep-editor-v031-en.png)
+
 ## [0.3.0] - 2026-12-18
 
 Windows 用户下载 `SnapStep.exe`，打开后按 `Ctrl+Alt+S` 开始或停止。可在本机完成录制、选帧、校对和导出，无需 API Key。

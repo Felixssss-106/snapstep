@@ -11,6 +11,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .config import sessions_dir
+from .i18n import tr
 from .models import Session
 
 
@@ -32,17 +33,18 @@ class RecentSession:
         today = datetime.now().date()
         day = moment.date()
         if day == today:
-            return f"今天 {moment:%H:%M}"
+            return tr("今天 {time}", time=f"{moment:%H:%M}")
         if (today - day).days == 1:
-            return f"昨天 {moment:%H:%M}"
+            return tr("昨天 {time}", time=f"{moment:%H:%M}")
         if moment.year == today.year:
-            return f"{moment.month}月{day.day}日"
-        return f"{moment.year}年{moment.month}月{day.day}日"
+            return tr("{month}月{day}日", month=moment.month, day=day.day)
+        return tr("{year}年{month}月{day}日", year=moment.year, month=moment.month, day=day.day)
 
     @property
     def subtitle(self) -> str:
         when = self.when_text
-        return f"{self.steps} 步 · {when}" if when else f"{self.steps} 步"
+        count = tr("{count} 步", count=self.steps)
+        return f"{count} · {when}" if when else count
 
 
 def recent_sessions(limit: int = 3, root: Path | None = None) -> list[RecentSession]:

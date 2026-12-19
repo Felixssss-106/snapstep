@@ -18,6 +18,8 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QColor, QCursor, QPainter, QPen
 from PySide6.QtWidgets import QApplication, QDialog, QFrame
 
+from ..i18n import tr
+
 
 def _tokens() -> dict[str, str]:
     from .theme import TOKENS, current_theme
@@ -101,9 +103,9 @@ class Capsule:
 
         self.dot = QLabel()
         self.dot.setFixedSize(8, 8)
-        self.state_label = QLabel("录制中")
+        self.state_label = QLabel(tr("录制中"))
         self.time_label = QLabel("00:00")
-        self.count_label = QLabel("0 步")
+        self.count_label = QLabel(tr("0 步"))
         self.count_label.setMinimumWidth(46)
         self.count_label.setFixedHeight(26)
         self.count_label.setAlignment(Qt.AlignCenter)
@@ -114,10 +116,10 @@ class Capsule:
         self.pause_button = self._icon_button("pause")
         self.pause_button.setFixedWidth(72)
         self.note_button = self._icon_button("message-square-plus")
-        self.note_button.setText(" 备注")
+        self.note_button.setText(tr(" 备注"))
         self.note_button.setFixedWidth(72)
         self.stop_button = self._icon_button("square", danger=True)
-        self.stop_button.setText(" 停止")
+        self.stop_button.setText(tr(" 停止"))
         self.stop_button.setFixedWidth(76)
         self.stop_button.setIcon(_icon("square", "#ffffff"))
 
@@ -133,7 +135,7 @@ class Capsule:
         ):
             layout.addWidget(widget)
 
-        self._style()
+        self.retranslate()
         self._place_default()
         self._timer = QTimer()
         self._timer.timeout.connect(self._tick)
@@ -210,7 +212,7 @@ class Capsule:
 
     def _style(self) -> None:
         tokens = _tokens()
-        self.pause_button.setText(" 继续" if self._paused else " 暂停")
+        self.pause_button.setText(tr(" 继续") if self._paused else tr(" 暂停"))
         dot_color = "#e99a22" if self._paused else "#F53F3F"
         self.dot.setStyleSheet(f"background:{dot_color};border-radius:4px;")
         self.state_label.setStyleSheet(
@@ -241,6 +243,17 @@ class Capsule:
         self.widget.move(screen.right() - self.widget.width() - 16, screen.top() + 16)
 
     # -- 状态 --
+    def retranslate(self) -> None:
+        self.note_button.setText(tr(" 备注"))
+        self.stop_button.setText(tr(" 停止"))
+        self.state_label.setText(tr("已暂停") if self._paused else tr("录制中"))
+        self._style()
+        self._update_labels()
+        for button in (self.pause_button, self.note_button, self.stop_button):
+            width = button.fontMetrics().horizontalAdvance(button.text()) + 38
+            button.setFixedWidth(max(76, width))
+        self.widget.adjustSize()
+
     def show(self, *, opacity=100, avoid=True) -> None:
         self.widget.setWindowOpacity(opacity / 100)
         self._rest.invalidate()
@@ -249,7 +262,7 @@ class Capsule:
         self._elapsed = 0
         self._steps = 0
         self._paused = False
-        self.state_label.setText("录制中")
+        self.state_label.setText(tr("录制中"))
         self.pause_button.setIcon(_icon("pause"))
         self._update_labels()
         self._style()
@@ -277,19 +290,22 @@ class Capsule:
     def set_paused(self, paused: bool) -> None:
         self._paused = paused
         self._motion.stop()
-        self.state_label.setText("已暂停" if paused else "录制中")
+        self.state_label.setText(tr("已暂停") if paused else tr("录制中"))
         self.pause_button.setIcon(_icon("play" if paused else "pause"))
-        self._style()
-        self.widget.adjustSize()
+        self.retranslate()
 
     def tooltips(self, hotkey: str, pause_hotkey: str, note_hotkey: str) -> None:
         from ..hotkeys import display_hotkey
 
         self.pause_button.setToolTip(
-            f"{'继续' if self._paused else '暂停'}录制（{display_hotkey(pause_hotkey)}）"
+            tr(
+                "{action}录制（{hotkey}）",
+                action=tr("继续") if self._paused else tr("暂停"),
+                hotkey=display_hotkey(pause_hotkey),
+            )
         )
-        self.note_button.setToolTip(f"添加备注（{display_hotkey(note_hotkey)}）")
-        self.stop_button.setToolTip(f"停止录制（{display_hotkey(hotkey)}）")
+        self.note_button.setToolTip(tr('添加备注（{hotkey}）', hotkey=display_hotkey(note_hotkey)))
+        self.stop_button.setToolTip(tr('停止录制（{hotkey}）', hotkey=display_hotkey(hotkey)))
 
     def _tick(self) -> None:
         if not self._paused:
@@ -299,7 +315,7 @@ class Capsule:
     def _update_labels(self) -> None:
         minutes, seconds = divmod(self._elapsed, 60)
         self.time_label.setText(f"{minutes:02d}:{seconds:02d}")
-        self.count_label.setText(f"{self._steps} 步")
+        self.count_label.setText(tr('{count} 步', count=self._steps))
 
 
 class Toast:
@@ -326,7 +342,7 @@ class Toast:
 
         body = QVBoxLayout()
         body.setSpacing(2)
-        self.title = QLabel("教程已导出")
+        self.title = QLabel(tr("教程已导出"))
         self.detail = QLabel("")
         self.detail.setWordWrap(True)
         self.detail.setTextFormat(Qt.PlainText)
@@ -336,10 +352,10 @@ class Toast:
         actions = QHBoxLayout()
         actions.setSpacing(8)
         actions.setContentsMargins(0, 10, 0, 0)
-        self.open_button = QPushButton("打开文件夹")
+        self.open_button = QPushButton(tr("打开文件夹"))
         self.open_button.setCursor(Qt.PointingHandCursor)
         self.open_button.setProperty("primary", True)
-        self.close_button = QPushButton("关闭")
+        self.close_button = QPushButton(tr("关闭"))
         self.close_button.setCursor(Qt.PointingHandCursor)
         self.close_button.setProperty("flat", True)
         for button in (self.open_button, self.close_button):
@@ -360,6 +376,11 @@ class Toast:
         self.close_button.clicked.connect(self.hide)
         self._on_open = None
         self.open_button.clicked.connect(self._open)
+
+    def retranslate(self) -> None:
+        self.title.setText(tr("教程已导出"))
+        self.open_button.setText(tr("打开文件夹"))
+        self.close_button.setText(tr("关闭"))
 
     def _open(self) -> None:
         if self._on_open is not None:
@@ -410,17 +431,19 @@ class NotePopover(_Surface, QDialog):
         root = QVBoxLayout(self)
         root.setContentsMargins(18, 16, 18, 16)
         root.setSpacing(10)
-        title = QLabel("添加备注")
+        title = QLabel(tr("添加备注"))
+        self.title = title
         self.edit = QPlainTextEdit()
-        self.edit.setPlaceholderText("备注会作为独立步骤插入教程。")
+        self.edit.setPlaceholderText(tr("备注会作为独立步骤插入教程。"))
         self.edit.setFixedHeight(96)
-        hint = QLabel("编辑期间已暂停录制。")
+        hint = QLabel(tr("编辑期间已暂停录制。"))
+        self.hint = hint
         hint.setWordWrap(True)
         row = QHBoxLayout()
         row.addStretch(1)
-        self.cancel_button = QPushButton("取消")
+        self.cancel_button = QPushButton(tr("取消"))
         self.cancel_button.setProperty("flat", True)
-        self.add_button = QPushButton("添加")
+        self.add_button = QPushButton(tr("添加"))
         self.add_button.setProperty("primary", True)
         for button in (self.cancel_button, self.add_button):
             button.setMinimumHeight(28)
@@ -460,6 +483,13 @@ class NotePopover(_Surface, QDialog):
             lambda: self.add_button.setEnabled(bool(self.edit.toPlainText().strip()))
         )
 
+    def retranslate(self) -> None:
+        self.title.setText(tr("添加备注"))
+        self.hint.setText(tr("编辑期间已暂停录制。"))
+        self.edit.setPlaceholderText(tr("备注会作为独立步骤插入教程。"))
+        self.cancel_button.setText(tr("取消"))
+        self.add_button.setText(tr("添加"))
+
     def ask(self, anchor_rect) -> str | None:
         self.edit.clear()
         self.add_button.setEnabled(False)
@@ -498,6 +528,7 @@ class ProgressCard(_DragFrame):
         layout.setContentsMargins(20, 18, 20, 18)
         layout.setSpacing(9)
         self.title = QLabel()
+        self.title.setWordWrap(True)
         self.title.setStyleSheet("font-size:16px;font-weight:600;")
         self.detail = QLabel()
         self.detail.setProperty("muted", True)

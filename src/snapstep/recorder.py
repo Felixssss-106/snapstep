@@ -12,6 +12,7 @@ from pathlib import Path
 
 from .capture import SelectionProbe, mean_diff
 from .config import Config, sessions_dir
+from .i18n import tr
 from .log import log_error, log_info
 from .models import Session, Step, TypedRun
 
@@ -164,7 +165,7 @@ class Recorder:
                 except RuntimeError as exc:
                     self.video.stop(self.agg.session)
                     self.video = None
-                    self._warn(f"{exc} 已切换到逐步截图。")
+                    self._warn(tr("{error} 已切换到逐步截图。", error=exc))
             self._keyboard_listener = keyboard.Listener(
                 on_press=self._on_key_press, on_release=self._on_key_release
             )
@@ -208,7 +209,7 @@ class Recorder:
         save_failed = False
         while not self._stopped.wait(3):
             if self.video and self.video.error and not video_failed:
-                self._warn(f"{self.video.error} 后续操作改用逐步截图。")
+                self._warn(tr("{error} 后续操作改用逐步截图。", error=self.video.error))
                 video_failed = True
             if self.agg.session.steps:
                 try:
@@ -216,7 +217,7 @@ class Recorder:
                     save_failed = False
                 except OSError as exc:
                     if not save_failed:
-                        self._warn(f"无法保存恢复草稿：{exc}")
+                        self._warn(tr("无法保存恢复草稿：{error}", error=exc))
                     save_failed = True
 
     def stop_and_save(self) -> tuple[Session, Path]:
@@ -249,7 +250,7 @@ class Recorder:
                     extract_steps(self.session_dir, self.agg.session, cfg.image_format,
                                   cfg.settle_max_ms)
                 except Exception as exc:
-                    self.video.error = f"抽帧失败：{exc}"
+                    self.video.error = tr("抽帧失败：{error}", error=exc)
                     log_error(self.video.error)
             self.finalize_session()
             self.agg.session.save(self.session_dir)

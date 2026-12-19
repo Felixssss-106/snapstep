@@ -10,6 +10,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from .capture import ScreenCapture, save_screenshot
+from .i18n import tr
 from .log import log_error
 from .models import Session, Step
 
@@ -20,7 +21,7 @@ MILLISECOND = Fraction(1, 1000)
 
 def check_space(directory: Path):
     if shutil.disk_usage(directory).free < 512 * 1024**2:
-        raise OSError("磁盘可用空间不足 512 MB，请清理空间。")
+        raise OSError(tr("磁盘可用空间不足 512 MB，请清理空间。"))
 
 
 class ScreenVideo:
@@ -121,7 +122,7 @@ class ScreenVideo:
                         self._stop.wait(max(0, started + 1 / FPS - time.monotonic()))
                     output.mux(stream.encode())
         except Exception as exc:
-            self.error = f"录屏失败：{exc}"
+            self.error = tr("录屏失败：{error}", error=exc)
             log_error(self.error)
         finally:
             self._ready.set()
@@ -153,7 +154,7 @@ class VideoReader:
             if (w, h) != image.size and 0 < w <= image.width and 0 < h <= image.height:
                 return image.crop((x, y, x + w, y + h))
             return image
-        raise ValueError("无法定位录屏画面")
+        raise ValueError(tr("无法定位录屏画面"))
 
 
 def extract_steps(directory: Path, session: Session, image_format: str, settle_ms: int):

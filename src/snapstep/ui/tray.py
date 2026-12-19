@@ -10,6 +10,7 @@ from PySide6.QtCore import QEventLoop, QObject, Qt, Signal
 from PySide6.QtGui import QAction, QIcon
 
 from ..hotkeys import DEFAULT_HOTKEY, safe_hotkey, validate_hotkey
+from ..i18n import set_language, tr
 from ..log import log_error, log_info
 
 RESOURCES = Path(__file__).resolve().parents[1] / "resources"
@@ -73,7 +74,7 @@ class TrayApp(QObject):
         self.toggle_requested.connect(self.toggle)
         self.pause_requested.connect(self._toggle_pause)
         self.note_requested.connect(self._add_note)
-        self.recording_warning.connect(lambda text: self.tray.showMessage("录制提示", text))
+        self.recording_warning.connect(lambda text: self.tray.showMessage(tr("录制提示"), text))
         self.step_captured.connect(self._on_step)
         from PySide6.QtGui import QAction, QIcon
         from PySide6.QtWidgets import (
@@ -96,10 +97,11 @@ class TrayApp(QObject):
         self.update_check_finished.connect(self._show_update_notice)
 
         self.config = load_config()
+        set_language(self.config.language)
         self.recorder = None
         self.last_session_dir: Path | None = None
         self._hotkey = None  # pynput GlobalHotKeys 实例
-        self._hotkey_status = "全局快捷键尚未启动。"
+        self._hotkey_status = tr("全局快捷键尚未启动。")
         self._busy = False
         self.progress = ProgressCard()
         self.capsule = Capsule()
@@ -117,28 +119,29 @@ class TrayApp(QObject):
         self.menu_status_action = QWidgetAction(self.menu)
         self.menu_status_action.setDefaultWidget(self.menu_status)
 
-        self.action_toggle = QAction("开始录制", self.menu)
+        self.action_toggle = QAction(tr("开始录制"), self.menu)
         self.action_toggle.triggered.connect(self.toggle)
-        self.action_pause = QAction("暂停录制", self.menu)
+        self.action_pause = QAction(tr("暂停录制"), self.menu)
         self.action_pause.triggered.connect(self._toggle_pause)
-        self.action_note = QAction("添加备注…", self.menu)
+        self.action_note = QAction(tr("添加备注…"), self.menu)
         self.action_note.triggered.connect(self._add_note)
 
-        self.menu_recent = QMenu("最近的教程", self.menu)
+        self.menu_recent = QMenu(tr("最近的教程"), self.menu)
         self.menu_recent.aboutToShow.connect(self._fill_recent_menu)
-        self.action_recent_edit = QAction("继续编辑上次录制", self.menu_recent)
+        self.action_recent_edit = QAction(tr("继续编辑上次录制"), self.menu_recent)
         self.action_recent_edit.triggered.connect(self._edit_last)
-        self.action_recent_open = QAction("打开会话文件夹", self.menu_recent)
+        self.action_recent_open = QAction(tr("打开会话文件夹"), self.menu_recent)
         self.action_recent_open.triggered.connect(self._open_sessions_dir)
-        self.action_recent_export = QAction("导出上次会话", self.menu_recent)
+        self.action_recent_export = QAction(tr("导出上次会话"), self.menu_recent)
         self.action_recent_export.triggered.connect(self._export_last)
 
-        self.action_settings = QAction("设置…", self.menu)
+        self.action_settings = QAction(tr("设置…"), self.menu)
         self.action_settings.triggered.connect(self._open_settings)
-        self.action_updates = QAction("检查更新", self.menu)
+        self.action_updates = QAction(tr("检查更新"), self.menu)
         self.action_updates.triggered.connect(self._check_for_updates)
 
         self.update_notice = QLabel()
+        self._available_update = None
         self.update_notice.setOpenExternalLinks(True)
         self.update_notice.setTextInteractionFlags(Qt.LinksAccessibleByMouse)
         self.update_notice.setTextFormat(Qt.RichText)
@@ -148,7 +151,7 @@ class TrayApp(QObject):
         self.update_notice_action.setDefaultWidget(self.update_notice)
         self.update_notice_action.setVisible(False)
 
-        self.action_quit = QAction("退出", self.menu)
+        self.action_quit = QAction(tr("退出"), self.menu)
         self.action_quit.triggered.connect(self._quit)
 
         for item in (
@@ -173,30 +176,53 @@ class TrayApp(QObject):
         self.menu.aboutToShow.connect(self._refresh_menu)
 
         self.tray.setContextMenu(self.menu)
-        self.tray.setToolTip("SnapStep — 录屏生成图文教程")
+        self.tray.setToolTip(tr("SnapStep — 录屏生成图文教程"))
         self.tray.show()
         self._start_hotkey()
-        self._refresh_menu()
+        self._refresh_language()
 
     # ---------- 菜单 ----------
+
+    def _refresh_language(self) -> None:
+        set_language(self.config.language)
+        for action, source in (
+            (self.action_note, "添加备注…"),
+            (self.action_recent_edit, "继续编辑上次录制"),
+            (self.action_recent_open, "打开会话文件夹"),
+            (self.action_recent_export, "导出上次会话"),
+            (self.action_settings, "设置…"),
+            (self.action_updates, "检查更新"),
+            (self.action_quit, "退出"),
+        ):
+            action.setText(tr(source))
+        self.menu_recent.setTitle(tr("最近的教程"))
+        self.tray.setToolTip(tr("SnapStep — 录屏生成图文教程"))
+        self.capsule.retranslate()
+        self.toast.retranslate()
+        self._note_popover.retranslate()
+        if self._available_update is not None:
+            self._show_update_notice(self._available_update)
+        self._refresh_menu()
 
     def _refresh_menu(self) -> None:
         """按录制状态刷新菜单：待机隐藏暂停/备注，并显示快捷键提示。"""
         from ..hotkeys import display_hotkey
 
         recording = self.recorder is not None
+        paused = recording and self.recorder.paused
+        self.action_pause.setText(tr("继续录制") if paused else tr("暂停录制"))
         self.action_pause.setVisible(recording)
         self.action_note.setVisible(recording)
-        self.action_toggle.setText("停止录制" if recording else "开始录制")
+        self.action_toggle.setText(tr("停止录制") if recording else tr("开始录制"))
         self.action_toggle.setEnabled(not self._busy)
         self.action_recent_edit.setEnabled(not self._busy and not recording)
         self.action_recent_export.setEnabled(not self._busy and not recording)
         self.action_settings.setEnabled(not self._busy)
         self.action_quit.setEnabled(not self._busy)
-        prefix = "SnapStep · 正在录制" if recording else "SnapStep"
+        prefix = tr("SnapStep · 正在录制") if recording else "SnapStep"
         if recording and self.recorder.paused:
-            prefix = "SnapStep · 已暂停"
-        self.menu_status.setText("SnapStep · 正在处理教程" if self._busy else prefix)
+            prefix = tr("SnapStep · 已暂停")
+        self.menu_status.setText(tr("SnapStep · 正在处理教程") if self._busy else prefix)
         self.action_toggle.setShortcut(display_hotkey(self.config.hotkey))
         self.action_pause.setShortcut(display_hotkey(self.config.pause_hotkey))
         self.action_note.setShortcut(display_hotkey(self.config.note_hotkey))
@@ -210,7 +236,7 @@ class TrayApp(QObject):
         self.menu_recent.clear()
         entries = recent_sessions(3)
         if not entries:
-            empty = QAction("还没有录制过教程", self.menu_recent)
+            empty = QAction(tr("还没有录制过教程"), self.menu_recent)
             empty.setEnabled(False)
             self.menu_recent.addAction(empty)
         for entry in entries:
@@ -265,15 +291,15 @@ class TrayApp(QObject):
             self.recorder = None
             log_error(f"recording start failed: {exc}")
             self.tray.showMessage(
-                "无法开始录制",
-                f"{exc}\n可尝试检查全局输入权限后重新启动。",
+                tr("无法开始录制"),
+                tr('{error}\n可尝试检查全局输入权限后重新启动。', error=exc),
                 QSystemTrayIcon.Critical,
                 7000,
             )
             return
         log_info("recording started")
-        self.action_toggle.setText("停止录制")
-        self.tray.setToolTip("SnapStep — 录制中")
+        self.action_toggle.setText(tr("停止录制"))
+        self.tray.setToolTip(tr("SnapStep — 录制中"))
         self.tray.setIcon(QIcon(_tray_icon_path(True)))
         self._refresh_menu()
         self.capsule.show(
@@ -287,13 +313,13 @@ class TrayApp(QObject):
         if self.recorder.paused:
             self.recorder.resume()
             paused = False
-            self.action_pause.setText("暂停录制")
-            self.tray.setToolTip("SnapStep — 录制中")
+            self.action_pause.setText(tr("暂停录制"))
+            self.tray.setToolTip(tr("SnapStep — 录制中"))
         else:
             self.recorder.pause()
             paused = True
-            self.action_pause.setText("继续录制")
-            self.tray.setToolTip("SnapStep — 已暂停")
+            self.action_pause.setText(tr("继续录制"))
+            self.tray.setToolTip(tr("SnapStep — 已暂停"))
         self.capsule.set_paused(paused)
         self._refresh_menu()
 
@@ -312,8 +338,8 @@ class TrayApp(QObject):
             step = self.recorder.add_note(text)
             if step is None:
                 self.tray.showMessage(
-                    "备注未添加",
-                    "录制可能已经结束，请重新操作。",
+                    tr("备注未添加"),
+                    tr("录制可能已经结束，请重新操作。"),
                     QSystemTrayIcon.Warning,
                     4000,
                 )
@@ -356,15 +382,19 @@ class TrayApp(QObject):
         self._busy = True
         self.capsule.hide()
         self.toast.hide()
-        self.action_pause.setText("暂停录制")
+        self.action_pause.setText(tr("暂停录制"))
         self.tray.setIcon(QIcon(_tray_icon_path(False)))
-        self.tray.setToolTip("SnapStep — 录屏生成图文教程")
+        self.tray.setToolTip(tr("SnapStep — 录屏生成图文教程"))
         self._refresh_menu()
         session_dir = recorder.session_dir
         if recorder.video:
-            self.progress.stage("录制已结束，正在提取画面", "正在根据操作时间选图并保存本地视频。")
+            self.progress.stage(
+                tr("录制已结束，正在提取画面"), tr("正在根据操作时间选图并保存本地视频。")
+            )
         else:
-            self.progress.stage("录制已结束，正在整理截图", "筛选画面，合并连续滚动并保存录制。")
+            self.progress.stage(
+                tr("录制已结束，正在整理截图"), tr("筛选画面，合并连续滚动并保存录制。")
+            )
         try:
             session, session_dir = self._background(recorder.stop_and_save)
             self.last_session_dir = session_dir
@@ -375,7 +405,8 @@ class TrayApp(QObject):
             from .session_editor import SessionEditorDialog
 
             self.progress.stage(
-                "正在生成步骤说明", f"共 {len(session.steps)} 步，稍后可核对文字和截图。"
+                tr("正在生成步骤说明"),
+                tr("共 {count} 步，稍后可核对文字和截图。", count=len(session.steps)),
             )
             editable_session = Session.from_dict(session.to_dict())
             try:
@@ -407,7 +438,10 @@ class TrayApp(QObject):
         from ..models import Session
 
         fmt = self.config.export.format.upper()
-        self.progress.stage("正在导出教程", f"正在标注截图并写入 {fmt} 文件，完成后可打开文件夹。")
+        self.progress.stage(
+            tr("正在导出教程"),
+            tr("正在标注截图并写入 {format} 文件，完成后可打开文件夹。", format=fmt),
+        )
         used, paths = self._background(
             lambda: generate_and_export(
                 session or Session.load(session_dir), session_dir, self.config
@@ -415,7 +449,7 @@ class TrayApp(QObject):
         )
         target = paths[0].parent if paths else session_dir
         self.toast.show(
-            f"{paths[0].name if paths else '导出完成'} · {target}",
+            f"{paths[0].name if paths else tr('导出完成')} · {target}",
             lambda: self._open_session(target),
         )
         log_info(f"export finished ({used})")
@@ -425,16 +459,16 @@ class TrayApp(QObject):
 
         from ..export import ExportError
 
-        message = f"{exc}\n录制目录：{session_dir}"
+        message = tr('{error}\n录制目录：{directory}', error=exc, directory=session_dir)
         if isinstance(exc, ExportError) and exc.paths:
-            message += "\n已生成：\n" + "\n".join(map(str, exc.paths))
+            message += tr("\n已生成：\n") + "\n".join(map(str, exc.paths))
         log_error(f"session processing failed: {exc}")
-        self.tray.showMessage("教程处理失败", message, QSystemTrayIcon.Critical, 8000)
+        self.tray.showMessage(tr("教程处理失败"), message, QSystemTrayIcon.Critical, 8000)
 
     def _on_step(self, step) -> None:
         if self.recorder is None:
             return
-        self.tray.setToolTip(f"SnapStep — 已捕获 {step.index} 步")
+        self.tray.setToolTip(tr('SnapStep — 已捕获 {count} 步', count=step.index))
         self.capsule.set_steps(step.index)
 
     # ---------- 快捷键 ----------
@@ -450,20 +484,24 @@ class TrayApp(QObject):
         if old_extra is not None:
             old_extra.stop()
             self._hotkey_extra = None
-        self._hotkey_status = "全局快捷键不可用，请使用托盘菜单录制。"
+        self._hotkey_status = tr("全局快捷键不可用，请使用托盘菜单录制。")
         toggle_ok = self._try_register_hotkey()
         extra_ok = self._start_extra_hotkeys()
         if toggle_ok or extra_ok:
             combos = [safe_hotkey(self.config.pause_hotkey), safe_hotkey(self.config.note_hotkey)]
             if toggle_ok and extra_ok:
-                self._hotkey_status = (
-                    f"快捷键 {self.config.hotkey} 已启用；"
-                    f"暂停 {combos[0]}、备注 {combos[1]} 已启用。"
+                self._hotkey_status = tr(
+                    "快捷键 {hotkey} 已启用；暂停 {pause_hotkey}、备注 {note_hotkey} 已启用。",
+                    hotkey=self.config.hotkey,
+                    pause_hotkey=combos[0],
+                    note_hotkey=combos[1],
                 )
             elif toggle_ok:
-                self._hotkey_status = f"快捷键 {self.config.hotkey} 已启用；暂停/备注请用托盘菜单。"
+                self._hotkey_status = tr(
+                    "快捷键 {hotkey} 已启用；暂停/备注请用托盘菜单。", hotkey=self.config.hotkey
+                )
             else:
-                self._hotkey_status = "开始/停止请用托盘菜单；暂停与备注热键已启用。"
+                self._hotkey_status = tr("开始/停止请用托盘菜单；暂停与备注热键已启用。")
             return True
         # 两路都失败：整组退回 pynput 备用监听器（可能仍可用）
         return self._start_pynput_all()
@@ -505,7 +543,7 @@ class TrayApp(QObject):
             from pynput import keyboard
         except Exception:
             log_error("hotkey: pynput unavailable, tray menu only")
-            self._hotkey_status = "全局快捷键不可用，请使用托盘菜单录制。"
+            self._hotkey_status = tr("全局快捷键不可用，请使用托盘菜单录制。")
             return False
         from ..hotkeys import hotkey_actions
 
@@ -525,10 +563,10 @@ class TrayApp(QObject):
             self._hotkey.start()
         except Exception as exc:
             self._hotkey = None
-            self._hotkey_status = f"全局快捷键启动失败：{exc}。请使用托盘菜单录制。"
+            self._hotkey_status = tr('全局快捷键启动失败：{error}。请使用托盘菜单录制。', error=exc)
             log_error(f"hotkey: GlobalHotKeys failed: {exc}")
             return False
-        self._hotkey_status = f"快捷键 {combo} 已由备用监听器接管。"
+        self._hotkey_status = tr('快捷键 {hotkey} 已由备用监听器接管。', hotkey=combo)
         log_info(f"hotkey: GlobalHotKeys fallback on {combo}")
         return True
 
@@ -600,7 +638,7 @@ class TrayApp(QObject):
             thread.join(timeout=0.1)
             return False
         self._hotkey = _HotkeyHandle(thread)
-        self._hotkey_status = f"快捷键 {self.config.hotkey} 已启用。"
+        self._hotkey_status = tr('快捷键 {hotkey} 已启用。', hotkey=self.config.hotkey)
         return True
 
     def _hotkey_fired(self) -> None:
@@ -631,15 +669,18 @@ class TrayApp(QObject):
     def _show_update_notice(self, update) -> None:
         if update is None:
             return
+        self._available_update = update
         version = update.version
         url = update.release_url
         from .theme import TOKENS, current_theme
 
         muted = TOKENS[current_theme()]["muted_foreground"]
         highlight = "#b8860b" if current_theme() == "light" else "#f2c94c"
+        version_text = tr("有新版本 v{version}", version=version)
+        release_notes = tr("查看更新内容")
         self.update_notice.setText(
-            f'<span style="color:{highlight}">有新版本 v{version}</span> · '
-            f'<a style="color:{muted}" href="{url}">查看更新内容</a>'
+            f'<span style="color:{highlight}">{version_text}</span> · '
+            f'<a style="color:{muted}" href="{url}">{release_notes}</a>'
         )
         self.update_notice.setStyleSheet("font-size:12px;")
         self.update_notice.setVisible(True)
@@ -674,7 +715,7 @@ class TrayApp(QObject):
         if self._busy or self.recorder:
             return
         if not directory:
-            self.tray.showMessage("SnapStep", "还没有可编辑的录制。")
+            self.tray.showMessage("SnapStep", tr("还没有可编辑的录制。"))
             return
         self._busy = True
         self._refresh_menu()
@@ -683,13 +724,17 @@ class TrayApp(QObject):
             if session.interrupted:
                 from ..video import recover_draft
 
-                self.progress.stage("正在恢复录制", "从本机录像中提取可用画面。")
+                self.progress.stage(tr("正在恢复录制"), tr("从本机录像中提取可用画面。"))
                 missing = self._background(
                     lambda: recover_draft(directory, session, self.config.capture)
                 )
                 self.progress.hide()
                 self.tray.showMessage(
-                    "已恢复草稿", f"共 {len(session.steps)} 步，{missing} 步无截图。"
+                    tr("已恢复草稿"),
+                    tr(
+                        "共 {count} 步，{missing} 步无截图。",
+                        count=len(session.steps), missing=missing,
+                    ),
                 )
             TemplateWriter(self.config.api.language).write(session)
             editor = SessionEditorDialog(session, directory, not self.config.privacy.privacy_mode,
@@ -710,7 +755,9 @@ class TrayApp(QObject):
             return
         target = self._find_last_session()
         if target is None:
-            self.tray.showMessage("SnapStep", "还没有可导出的会话", QSystemTrayIcon.Warning, 4000)
+            self.tray.showMessage(
+                "SnapStep", tr("还没有可导出的会话"), QSystemTrayIcon.Warning, 4000
+            )
             return
         self._busy = True
         self.toast.hide()
@@ -729,7 +776,7 @@ class TrayApp(QObject):
 
         if self.recorder is not None:
             self.tray.showMessage(
-                "SnapStep", "录制中，请先停止再修改设置", QSystemTrayIcon.Warning, 4000
+                "SnapStep", tr("录制中，请先停止再修改设置"), QSystemTrayIcon.Warning, 4000
             )
             return
         from ..config import load_config
@@ -738,12 +785,13 @@ class TrayApp(QObject):
         dialog = SettingsDialog()
         if dialog.run():
             self.config = load_config()
+            self._refresh_language()
             self._start_hotkey()
             from ..config import config_path
 
             self.tray.showMessage(
-                "设置已保存",
-                f"配置文件：{config_path()}\n{self._hotkey_status}",
+                tr("设置已保存"),
+                tr('配置文件：{path}\n{status}', path=config_path(), status=self._hotkey_status),
                 QSystemTrayIcon.Information,
                 6000,
             )
@@ -767,13 +815,16 @@ def _acquire_single_instance() -> bool:
 
 
 def run_gui() -> int:
+    from ..config import load_config
+
+    set_language(load_config().language)
     set_dpi_awareness()
     if not _acquire_single_instance():
         log_error("single instance check: already running")
         import ctypes
 
         ctypes.windll.user32.MessageBoxW(
-            None, "SnapStep 已在运行（看系统托盘图标）。", "SnapStep", 0x40
+            None, tr("SnapStep 已在运行（看系统托盘图标）。"), "SnapStep", 0x40
         )
         return 0
     from PySide6.QtWidgets import QApplication

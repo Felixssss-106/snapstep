@@ -10,6 +10,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from ..i18n import tr
 from ..log import log_error
 from ..models import Session
 from ..redact import mask_sensitive
@@ -25,7 +26,7 @@ class ExportError(RuntimeError):
         self.failures = failures
         self.paths = paths
         details = "；".join(f"{fmt}: {error}" for fmt, error in failures.items())
-        super().__init__(f"部分格式导出失败（{details}）")
+        super().__init__(tr("部分格式导出失败（{details}）", details=details))
 
 
 def _display_text(value: str | None, *, redact: bool) -> str:
@@ -155,7 +156,10 @@ def export_session(
     fmts = list(FORMATS) if fmt == "all" else [fmt]
     unknown = set(fmts) - set(FORMATS)
     if unknown:
-        raise ValueError(f"未知导出格式：{'、'.join(sorted(unknown))}（支持 {FORMATS}）")
+        raise ValueError(tr(
+            "未知导出格式：{formats}（支持 {supported}）",
+            formats=", ".join(sorted(unknown)), supported=FORMATS,
+        ))
 
     with tempfile.TemporaryDirectory(dir=out_dir, prefix=".snapstep-") as temporary:
         stage = Path(temporary)
@@ -176,7 +180,7 @@ def _publish(stage: Path, target: Path, results: list[Path], source: Path, sessi
     images = target / "images"
     images.mkdir(exist_ok=True)
     if images.resolve() != target.resolve() / "images":
-        raise ValueError("导出图片目录指向其他位置，请选择新目录。")
+        raise ValueError(tr("导出图片目录指向其他位置，请选择新目录。"))
     originals = {(source / step.screenshot).resolve() for step in session.steps if step.screenshot}
     files = [path.relative_to(stage) for path in results + list((stage / "images").iterdir())]
     manifest = Path(".snapstep-files")
@@ -193,7 +197,7 @@ def _publish(stage: Path, target: Path, results: list[Path], source: Path, sessi
     (stage / manifest).write_text("\n".join(p.as_posix() for p in files), encoding="utf-8")
     files.append(manifest)
     if originals.intersection((target / path).resolve() for path in [*files, *stale]):
-        raise ValueError("导出会覆盖原始截图，请选择新目录。")
+        raise ValueError(tr("导出会覆盖原始截图，请选择新目录。"))
     backups = {}
     installed = []
     try:

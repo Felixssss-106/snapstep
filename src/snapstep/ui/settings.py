@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..config import API_PROTOCOLS, Config, load_config, save_config
+from ..i18n import LANGUAGES, set_language, tr
 
 
 class SettingsDialog:
@@ -21,6 +22,7 @@ class SettingsDialog:
 
     def __init__(self, parent=None) -> None:
         from PySide6.QtWidgets import (
+            QComboBox,
             QDialog,
             QHBoxLayout,
             QLabel,
@@ -32,6 +34,7 @@ class SettingsDialog:
         from .theme import apply_theme
 
         self.cfg: Config = load_config()
+        set_language(self.cfg.language)
         self.hotkey_changed = False
 
         if parent is None:
@@ -42,16 +45,27 @@ class SettingsDialog:
                 apply_theme(app)
 
         dialog = QDialog(parent)
-        dialog.setWindowTitle("设置")
+        dialog.setWindowTitle(tr("设置"))
         dialog.setMinimumWidth(640)
         dialog.resize(660, min(736, dialog.screen().availableGeometry().height() - 70))
         root = QVBoxLayout(dialog)
         root.setContentsMargins(24, 18, 24, 18)
         root.setSpacing(12)
 
-        title = QLabel("SnapStep 设置")
+        title = QLabel(tr("SnapStep 设置"))
         title.setStyleSheet("font-size:20px;font-weight:600;")
         root.addWidget(title)
+
+        self.combo_ui_language = QComboBox()
+        for code, name in LANGUAGES:
+            self.combo_ui_language.addItem(name, code)
+        self.combo_ui_language.setCurrentIndex(
+            self.combo_ui_language.findData(self.cfg.language)
+        )
+        self.combo_ui_language.setFixedWidth(180)
+        root.addWidget(self._row(
+            tr("界面语言"), tr("保存后立即切换界面语言。"), self.combo_ui_language
+        ))
 
         self.tabs = QTabWidget()
         from PySide6.QtWidgets import QScrollArea
@@ -60,17 +74,17 @@ class SettingsDialog:
         recording.setWidgetResizable(True)
         recording.setWidget(self._record_tab())
         recording.setMinimumHeight(410)
-        self.tabs.addTab(recording, "录制")
-        self.tabs.addTab(self._ai_tab(), "AI 文案")
-        self.tabs.addTab(self._export_tab(), "导出")
-        self.tabs.addTab(self._about_tab(), "关于")
+        self.tabs.addTab(recording, tr("录制"))
+        self.tabs.addTab(self._ai_tab(), tr("AI 文案"))
+        self.tabs.addTab(self._export_tab(), tr("导出"))
+        self.tabs.addTab(self._about_tab(), tr("关于"))
         root.addWidget(self.tabs, 1)
 
         footer = QHBoxLayout()
         footer.addStretch(1)
-        btn_cancel = QPushButton("取消")
+        btn_cancel = QPushButton(tr("取消"))
         btn_cancel.clicked.connect(dialog.reject)
-        btn_save = QPushButton("保存")
+        btn_save = QPushButton(tr("保存"))
         btn_save.setDefault(True)
         btn_save.setProperty("primary", True)
         btn_save.setMinimumWidth(90)
@@ -130,8 +144,8 @@ class SettingsDialog:
         self.edit_hotkey.setFixedWidth(180)
         layout.addWidget(
             self._row(
-                "全局快捷键",
-                "按一次开始录制，再按一次结束。",
+                tr("全局快捷键"),
+                tr("按一次开始录制，再按一次结束。"),
                 self.edit_hotkey,
             )
         )
@@ -141,20 +155,20 @@ class SettingsDialog:
         self.spin_settle.setFixedWidth(180)
         self.spin_settle.setValue(self.cfg.capture.settle_max_ms)
         self.spin_settle.setToolTip(
-            "点击后持续比对画面，界面停止变化即取「稳定帧」；这里是等待上限。\n"
-            "加载慢的界面调大，操作快的场景调小。"
+            tr("点击后持续比对画面，界面停止变化即取「稳定帧」；这里是等待上限。\n"
+            "加载慢的界面调大，操作快的场景调小。")
         )
         layout.addWidget(
             self._row(
-                "界面稳定等待上限",
-                "弹窗或列表加载较慢时，可适当延长等待时间。",
+                tr("界面稳定等待上限"),
+                tr("弹窗或列表加载较慢时，可适当延长等待时间。"),
                 self.spin_settle,
             )
         )
         self.check_video = QCheckBox()
         self.check_video.setChecked(self.cfg.capture.record_video)
         layout.addWidget(self._row(
-            "全程录屏", "所有屏幕的原始录像保留在本机。截图打码后，原录像仍含原始内容。",
+            tr("全程录屏"), tr("所有屏幕的原始录像保留在本机。截图打码后，原录像仍含原始内容。"),
             self.check_video
         ))
         self.spin_opacity = QSpinBox()
@@ -164,32 +178,34 @@ class SettingsDialog:
         self.spin_opacity.setFixedWidth(180)
         self.spin_opacity.setValue(self.cfg.capture.capsule_opacity)
         layout.addWidget(self._row(
-            "悬浮窗不透明度", "20% 最透明，100% 完全不透明。", self.spin_opacity
+            tr("悬浮窗不透明度"), tr("20% 最透明，100% 完全不透明。"), self.spin_opacity
         ))
         self.check_avoid = QCheckBox()
         self.check_avoid.setChecked(self.cfg.capture.capsule_avoid)
         layout.addWidget(self._row(
-            "悬浮窗自动避让鼠标", "按住 Ctrl 可临时固定悬浮窗，方便点击或拖动。", self.check_avoid
+            tr("悬浮窗自动避让鼠标"),
+            tr("按住 Ctrl 可临时固定悬浮窗，方便点击或拖动。"),
+            self.check_avoid,
         ))
         self.check_privacy = QCheckBox()
         self.check_privacy.toggled.connect(self.check_video.setDisabled)
         self.check_privacy.setChecked(self.cfg.privacy.privacy_mode)
         layout.addWidget(
-            self._row("隐私模式", "仅记录操作文字，关闭录屏和截图。", self.check_privacy)
+            self._row(tr("隐私模式"), tr("仅记录操作文字，关闭录屏和截图。"), self.check_privacy)
         )
         self.check_mask = QCheckBox()
         self.check_mask.setChecked(self.cfg.privacy.mask_passwords)
         layout.addWidget(
             self._row(
-                "密码框输入自动隐藏", "将识别到的密码内容显示为 ••••。", self.check_mask
+                tr("密码框输入自动隐藏"), tr("将识别到的密码内容显示为 ••••。"), self.check_mask
             )
         )
         self.check_filter = QCheckBox()
         self.check_filter.setChecked(self.cfg.capture.filter_idle_clicks)
         layout.addWidget(
             self._row(
-                "过滤重复点击",
-                "跳过同一位置上画面无变化、无输入的重复点击。",
+                tr("过滤重复点击"),
+                tr("跳过同一位置上画面无变化、无输入的重复点击。"),
                 self.check_filter,
             )
         )
@@ -197,8 +213,8 @@ class SettingsDialog:
         self.check_control_names.setChecked(self.cfg.capture.capture_control_names)
         layout.addWidget(
             self._row(
-                "记录控件名称",
-                "在步骤说明中显示按钮、菜单和应用名称。",
+                tr("记录控件名称"),
+                tr("在步骤说明中显示按钮、菜单和应用名称。"),
                 self.check_control_names,
             )
         )
@@ -206,8 +222,8 @@ class SettingsDialog:
         self.check_shortcuts.setChecked(self.cfg.capture.record_shortcuts)
         layout.addWidget(
             self._row(
-                "记录快捷键步骤",
-                "将 Ctrl+S 等组合键单独列为一步。",
+                tr("记录快捷键步骤"),
+                tr("将 Ctrl+S 等组合键单独列为一步。"),
                 self.check_shortcuts,
             )
         )
@@ -242,7 +258,7 @@ class SettingsDialog:
         self.combo_protocol.setCurrentText(self.cfg.api.protocol)
         self.combo_protocol.setFixedWidth(180)
         layout.addWidget(
-            self._row("协议", "OpenAI 兼容接口或 Anthropic 接口", self.combo_protocol)
+            self._row(tr("协议"), tr("OpenAI 兼容接口或 Anthropic 接口"), self.combo_protocol)
         )
         self.edit_base_url = QLineEdit(self.cfg.api.base_url)
         self.edit_base_url.setPlaceholderText("https://your-api-host/v1")
@@ -251,7 +267,7 @@ class SettingsDialog:
         self.edit_model = QLineEdit(self.cfg.api.model)
         self.edit_model.setPlaceholderText("your-model-name")
         self.edit_model.setFixedWidth(280)
-        layout.addWidget(self._row("模型", "", self.edit_model))
+        layout.addWidget(self._row(tr("模型"), "", self.edit_model))
 
         key_row = QWidget()
         key_layout = QHBoxLayout(key_row)
@@ -264,7 +280,7 @@ class SettingsDialog:
         self.reveal_button.setFixedSize(28, 28)
         self.reveal_button.setProperty("flat", True)
         self.reveal_button.setIcon(icons.icon("eye"))
-        self.reveal_button.setToolTip("显示 / 隐藏 API Key")
+        self.reveal_button.setToolTip(tr("显示 / 隐藏 API Key"))
         self.reveal_button.setCheckable(True)
         self.reveal_button.toggled.connect(
             lambda shown: self.edit_key.setEchoMode(
@@ -273,27 +289,27 @@ class SettingsDialog:
         )
         key_layout.addWidget(self.edit_key)
         key_layout.addWidget(self.reveal_button)
-        layout.addWidget(self._row("API Key", "只保存在本机配置文件", key_row))
+        layout.addWidget(self._row("API Key", tr("只保存在本机配置文件"), key_row))
 
         self.combo_lang = QComboBox()
         self.combo_lang.addItems(["zh", "en"])
         self.combo_lang.setCurrentText(self.cfg.api.language)
         self.combo_lang.setFixedWidth(120)
-        layout.addWidget(self._row("文案语言", "", self.combo_lang))
+        layout.addWidget(self._row(tr("文案语言"), "", self.combo_lang))
 
         self.check_vision = QCheckBox()
         self.check_vision.setChecked(self.cfg.api.vision)
         layout.addWidget(
             self._row(
-                "AI 视觉读截图",
-                "把截图发给 AI 识别控件，需要支持视觉的模型；开启后每步截图会随请求上传。",
+                tr("AI 视觉读截图"),
+                tr("把截图发给 AI 识别控件，需要支持视觉的模型；开启后每步截图会随请求上传。"),
                 self.check_vision,
             )
         )
         note = QLabel()
         note.setWordWrap(True)
         note.setProperty("muted", True)
-        note.setText("默认只发送操作文字摘要；打开「AI 视觉读截图」后截图才会发给该 API。")
+        note.setText(tr("默认只发送操作文字摘要；打开「AI 视觉读截图」后截图才会发给该 API。"))
         layout.addWidget(note)
         layout.addStretch(1)
         self._ai_note = note
@@ -321,8 +337,9 @@ class SettingsDialog:
         self.combo_format.setFixedWidth(120)
         layout.addWidget(
             self._row(
-                "默认格式",
-                "HTML 适合直接发人，Markdown 适合贴 wiki / 仓库，Word 适合正式文档，PDF 适合打印",
+                tr("默认格式"),
+                tr("HTML 适合直接发人，Markdown 适合贴 wiki / 仓库，"
+                   "Word 适合正式文档，PDF 适合打印"),
                 self.combo_format,
             )
         )
@@ -331,17 +348,17 @@ class SettingsDialog:
         dir_layout.setContentsMargins(0, 0, 0, 0)
         dir_layout.setSpacing(8)
         self.edit_export_dir = QLineEdit(self.cfg.export.dir)
-        self.edit_export_dir.setPlaceholderText("默认：<会话目录>\\export")
+        self.edit_export_dir.setPlaceholderText(tr("默认：<会话目录>\\export"))
         self.edit_export_dir.setFixedWidth(200)
-        btn_browse = QPushButton("浏览…")
+        btn_browse = QPushButton(tr("浏览…"))
         btn_browse.clicked.connect(self._browse_export_dir)
         dir_layout.addWidget(self.edit_export_dir)
         dir_layout.addWidget(btn_browse)
         layout.addWidget(
             self._row(
-                "导出目录",
-                "留空时导出到会话目录下的 export；自定义目录会按 "
-                "SnapStep-<时间戳> 建子文件夹，多次导出互不覆盖。",
+                tr("导出目录"),
+                tr("留空时导出到会话目录下的 export；自定义目录会按 "
+                "SnapStep-<时间戳> 建子文件夹，多次导出互不覆盖。"),
                 dir_row,
             )
         )
@@ -349,8 +366,8 @@ class SettingsDialog:
         self.check_embed.setChecked(self.cfg.export.embed_images)
         layout.addWidget(
             self._row(
-                "HTML 内嵌截图",
-                "导出为单文件，截图以 base64 内嵌，方便直接分享",
+                tr("HTML 内嵌截图"),
+                tr("导出为单文件，截图以 base64 内嵌，方便直接分享"),
                 self.check_embed,
             )
         )
@@ -358,28 +375,30 @@ class SettingsDialog:
         self.check_mask_sensitive.setChecked(self.cfg.export.mask_sensitive)
         layout.addWidget(
             self._row(
-                "自动打码敏感信息",
-                "导出时自动打码手机号 / 邮箱 / 身份证 / 银行卡；只替换导出文本里的敏感串。",
+                tr("自动打码敏感信息"),
+                tr("导出时自动打码手机号 / 邮箱 / 身份证 / 银行卡；只替换导出文本里的敏感串。"),
                 self.check_mask_sensitive,
             )
         )
         self.edit_team = QLineEdit(self.cfg.export.team)
-        self.edit_team.setPlaceholderText("团队/公司名，显示在教程页脚")
+        self.edit_team.setPlaceholderText(tr("团队/公司名，显示在教程页脚"))
         self.edit_team.setFixedWidth(280)
-        layout.addWidget(self._row("团队署名", "显示在导出教程页脚，可留空", self.edit_team))
+        layout.addWidget(self._row(
+            tr("团队署名"), tr("显示在导出教程页脚，可留空"), self.edit_team
+        ))
         template_row = QWidget()
         template_layout = QHBoxLayout(template_row)
         template_layout.setContentsMargins(0, 0, 0, 0)
         template_layout.setSpacing(8)
         self.edit_template = QLineEdit(self.cfg.export.template)
-        self.edit_template.setPlaceholderText("含 guide.html.j2 的目录")
+        self.edit_template.setPlaceholderText(tr("含 guide.html.j2 的目录"))
         self.edit_template.setFixedWidth(200)
-        btn_template = QPushButton("浏览…")
+        btn_template = QPushButton(tr("浏览…"))
         btn_template.clicked.connect(self._browse_template_dir)
         template_layout.addWidget(self.edit_template)
         template_layout.addWidget(btn_template)
         layout.addWidget(
-            self._row("HTML 模板", "自定义模板目录，留空用内置模板", template_row)
+            self._row(tr("HTML 模板"), tr("自定义模板目录，留空用内置模板"), template_row)
         )
         layout.addStretch(1)
         return tab
@@ -395,9 +414,12 @@ class SettingsDialog:
         layout.setContentsMargins(0, 12, 0, 12)
         layout.setSpacing(4)
 
-        self.version_label = QLabel(f"SnapStep v{__version__} · 开源版 Scribe / Tango 平替")
+        self.version_label = QLabel(tr(
+            "SnapStep v{version} · 开源版 Scribe / Tango 平替", version=__version__
+        ))
+        self.version_label.setWordWrap(True)
         self.version_label.setStyleSheet("font-weight:500;")
-        check_button = QPushButton("检查更新")
+        check_button = QPushButton(tr("检查更新"))
         check_button.setProperty("outline", True)
         check_button.setIcon(icons.icon("refresh-cw"))
         check_button.clicked.connect(self._check_updates)
@@ -411,9 +433,10 @@ class SettingsDialog:
 
         from ..config import config_dir
 
-        data_label = QLabel("配置、会话、截图都在 ~/.snapstep，删掉目录即彻底清除")
+        data_label = QLabel(tr("配置、会话、截图都在 ~/.snapstep，删掉目录即彻底清除"))
+        data_label.setWordWrap(True)
         data_label.setProperty("muted", True)
-        open_button = QPushButton("打开")
+        open_button = QPushButton(tr("打开"))
         open_button.setProperty("outline", True)
         open_button.setIcon(icons.icon("folder-open"))
         open_button.clicked.connect(
@@ -427,7 +450,8 @@ class SettingsDialog:
         data_layout.addWidget(open_button)
         layout.addWidget(data_row)
 
-        link_label = QLabel("问题反馈和功能建议请提 Issue")
+        link_label = QLabel(tr("问题反馈和功能建议请提 Issue"))
+        link_label.setWordWrap(True)
         link_label.setProperty("muted", True)
         link = QLabel(
             '<a href="https://github.com/Felixssss-106/snapstep">'
@@ -457,9 +481,9 @@ class SettingsDialog:
         )
         color = "#60dca9" if configured else "#ffcd76"
         text = (
-            "已配置，教程文案将由 AI 生成。调用失败时自动退回本地模板文案，教程永远能生成。"
+            tr("已配置，教程文案将由 AI 生成。调用失败时自动退回本地模板文案，教程永远能生成。")
             if configured
-            else "未配置 AI，教程文案使用本地模板。填写 Base URL、模型和 API Key 后启用 AI。"
+            else tr("未配置 AI，教程文案使用本地模板。填写 Base URL、模型和 API Key 后启用 AI。")
         )
         self.ai_status.setText(f'<span style="color:{color}">●</span> {text}')
         self._refresh_ai_status_icon = icons
@@ -471,12 +495,12 @@ class SettingsDialog:
 
         update = check_for_update()
         if update is None:
-            QMessageBox.information(self._dialog, "检查更新", "当前已是最新版本。")
+            QMessageBox.information(self._dialog, tr("检查更新"), tr("当前已是最新版本。"))
             return
         QMessageBox.information(
             self._dialog,
-            "检查更新",
-            f"有新版本 v{update.version}\n{update.release_url}",
+            tr("检查更新"),
+            tr('有新版本 v{version}\n{url}', version=update.version, url=update.release_url),
         )
 
     @staticmethod
@@ -491,7 +515,7 @@ class SettingsDialog:
         from PySide6.QtWidgets import QFileDialog
 
         chosen = QFileDialog.getExistingDirectory(
-            self._dialog, "选择导出目录", self.edit_export_dir.text() or str(Path.home())
+            self._dialog, tr("选择导出目录"), self.edit_export_dir.text() or str(Path.home())
         )
         if chosen:
             self.edit_export_dir.setText(chosen)
@@ -500,7 +524,7 @@ class SettingsDialog:
         from PySide6.QtWidgets import QFileDialog
 
         chosen = QFileDialog.getExistingDirectory(
-            self._dialog, "选择 HTML 模板目录", self.edit_template.text() or str(Path.home())
+            self._dialog, tr("选择 HTML 模板目录"), self.edit_template.text() or str(Path.home())
         )
         if chosen:
             self.edit_template.setText(chosen)
@@ -538,6 +562,7 @@ class SettingsDialog:
         self.cfg.export.team = self.edit_team.text().strip()
         self.cfg.export.template = self.edit_template.text().strip()
         self.cfg.export.dir = self.edit_export_dir.text().strip()
+        self.cfg.language = self.combo_ui_language.currentData()
         try:
             save_config(self.cfg)
         except OSError as exc:
@@ -545,8 +570,9 @@ class SettingsDialog:
 
             QMessageBox.critical(
                 self._dialog,
-                "保存失败",
-                f"设置无法写入配置文件：\n{exc}",
+                tr("保存失败"),
+                tr('设置无法写入配置文件：\n{error}', error=exc),
             )
             return
+        set_language(self.cfg.language)
         self._dialog.accept()

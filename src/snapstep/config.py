@@ -58,6 +58,7 @@ class Config:
     privacy: PrivacyConfig = field(default_factory=PrivacyConfig)
     api: ApiConfig = field(default_factory=ApiConfig)
     export: ExportConfig = field(default_factory=ExportConfig)
+    language: str = "zh"  # 界面语言，与教程文案语言分别保存
 
     def ai_enabled(self) -> bool:
         return bool(self.api.base_url and self.api.api_key and self.api.model)
@@ -93,7 +94,7 @@ def _coerce_value(default, value, section: str, field: str):
         if section == "api" and field == "protocol":
             value = value.lower()
             return value if value in API_PROTOCOLS else default
-        if section == "api" and field == "language":
+        if field == "language":
             return value.lower() if value.lower() in ("zh", "en") else default
         if section == "export" and field == "format":
             return value.lower() if value.lower() in ("md", "html", "docx", "pdf") else default
@@ -116,7 +117,7 @@ def load_config() -> Config:
     if not isinstance(data, dict):
         return cfg
     schema_version = data.get("_schema_version", 1)
-    for field_name in ("hotkey", "pause_hotkey", "note_hotkey"):
+    for field_name in ("hotkey", "pause_hotkey", "note_hotkey", "language"):
         if field_name in data:
             setattr(
                 cfg,

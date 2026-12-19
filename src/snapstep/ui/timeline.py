@@ -11,6 +11,7 @@ from PySide6.QtCore import QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout, QWidget
 
+from ..i18n import tr
 from ..models import Session, Step
 from ..video import VideoReader
 
@@ -30,7 +31,7 @@ class FilmStrip(QSlider):
         self.setCursor(Qt.PointingHandCursor)
         self.thumbs = {}
         self.count = min(14, len(session.frame_times))
-        self.setAccessibleName("录屏时间轴，左右方向键逐帧查看")
+        self.setAccessibleName(tr("录屏时间轴，左右方向键逐帧查看"))
 
     def _seek(self, event):
         times = self.session.frame_times
@@ -97,20 +98,20 @@ class Timeline(QWidget):
         self.play_timer.setSingleShot(True)
         self.play_timer.timeout.connect(lambda: self._advance(1))
         self.playing = False
-        self.play = QPushButton("播放")
+        self.play = QPushButton(tr("播放"))
         self.play.clicked.connect(self._play)
-        self.apply = QPushButton("用这帧替换截图")
+        self.apply = QPushButton(tr("用这帧替换截图"))
         self.apply.setProperty("primary", True)
         self.apply.clicked.connect(lambda: self.applied.emit(False))
-        self.insert = QPushButton("添加为新步骤")
+        self.insert = QPushButton(tr("添加为新步骤"))
         self.insert.clicked.connect(lambda: self.applied.emit(True))
-        restore = QPushButton("返回当前截图")
+        restore = QPushButton(tr("返回当前截图"))
         restore.clicked.connect(self.reset.emit)
         box = QVBoxLayout(self)
         box.setContentsMargins(16, 6, 16, 4)
         row = QHBoxLayout()
         row.addWidget(self.play)
-        for label, delta in (("上一帧", -1), ("下一帧", 1)):
+        for label, delta in ((tr("上一帧"), -1), (tr("下一帧"), 1)):
             button = QPushButton(label)
             button.clicked.connect(lambda _, n=delta: self._advance(n))
             row.addWidget(button)
@@ -162,7 +163,7 @@ class Timeline(QWidget):
             self._stop()
             return
         self.playing = True
-        self.play.setText("暂停")
+        self.play.setText(tr("暂停"))
         if self.strip.value() >= self.strip.maximum():
             self.strip.setValue(0)
         self._seek()
@@ -170,7 +171,7 @@ class Timeline(QWidget):
     def _stop(self):
         self.playing = False
         self.play_timer.stop()
-        self.play.setText("播放")
+        self.play.setText(tr("播放"))
 
     def _seek(self):
         self.image = None
@@ -215,7 +216,7 @@ class Timeline(QWidget):
                             self._stop()
             except Exception as exc:
                 self._stop()
-                self.error.emit(f"读取录屏失败，仍可编辑已保存的截图。{exc}")
+                self.error.emit(tr('读取录屏失败，仍可编辑已保存的截图。{error}', error=exc))
                 self.timer.stop()
                 return
         if self.request:

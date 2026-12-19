@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..i18n import set_language, tr
 from ..models import Session, Step, TypedRun
 
 
@@ -57,7 +58,7 @@ def redact_image_region(
         min(image.height, bottom),
     )
     if box[2] <= box[0] or box[3] <= box[1]:
-        raise ValueError("打码选区位于截图范围之外")
+        raise ValueError(tr("打码选区位于截图范围之外"))
     if mode == "solid":
         ImageDraw.Draw(image).rectangle(box, fill=(36, 38, 44))
     else:
@@ -71,45 +72,45 @@ def step_summary(step: Step) -> str:
     """胶片条第二行：把动作翻译成一句人话。"""
     typed = step.typed_text()
     if typed:
-        return "输入文字"
+        return tr("输入文字")
     if step.action == "note":
-        return "备注"
+        return tr("备注")
     if step.action == "shortcut":
-        return f"快捷键 {step.shortcut}" if step.shortcut else "快捷键"
+        return tr('快捷键 {shortcut}', shortcut=step.shortcut) if step.shortcut else tr("快捷键")
     control = (step.control_type or "").lower()
     if step.action not in {"click", "left_click"}:
         control = ""
     if "combo" in control or "下拉" in control:
-        return "点击下拉框"
+        return tr("点击下拉框")
     if "button" in control or "按钮" in control:
-        return "点击按钮"
+        return tr("点击按钮")
     labels = {
-        "left_click": "点击目标",
-        "double_click": "双击目标",
-        "select_rect": "框选区域",
-        "right_click": "右键点击",
-        "middle_click": "中键点击",
-        "drag": "拖动",
-        "scroll_up": "向上滚动",
-        "scroll_down": "向下滚动",
-        "scroll_left": "向左滚动",
-        "scroll_right": "向右滚动",
-        "press_enter": "按回车",
-        "press_tab": "按 Tab",
-        "press_escape": "按 Esc",
-        "press_up": "按上方向键",
-        "press_down": "按下方向键",
-        "press_left": "按左方向键",
-        "press_right": "按右方向键",
-        "press_delete": "按 Delete",
-        "press_home": "按 Home",
-        "press_end": "按 End",
-        "press_page_up": "按 Page Up",
-        "press_page_down": "按 Page Down",
-        "press_key": "按功能键",
-        "click": "点击目标",
+        "left_click": tr("点击目标"),
+        "double_click": tr("双击目标"),
+        "select_rect": tr("框选区域"),
+        "right_click": tr("右键点击"),
+        "middle_click": tr("中键点击"),
+        "drag": tr("拖动"),
+        "scroll_up": tr("向上滚动"),
+        "scroll_down": tr("向下滚动"),
+        "scroll_left": tr("向左滚动"),
+        "scroll_right": tr("向右滚动"),
+        "press_enter": tr("按回车"),
+        "press_tab": tr("按 Tab"),
+        "press_escape": tr("按 Esc"),
+        "press_up": tr("按上方向键"),
+        "press_down": tr("按下方向键"),
+        "press_left": tr("按左方向键"),
+        "press_right": tr("按右方向键"),
+        "press_delete": tr("按 Delete"),
+        "press_home": tr("按 Home"),
+        "press_end": tr("按 End"),
+        "press_page_up": tr("按 Page Up"),
+        "press_page_down": tr("按 Page Down"),
+        "press_key": tr("按功能键"),
+        "click": tr("点击目标"),
     }
-    return labels.get(step.action, "操作")
+    return labels.get(step.action, tr("操作"))
 
 
 class ScreenshotPreview(QLabel):
@@ -117,7 +118,7 @@ class ScreenshotPreview(QLabel):
     target_moved = Signal(int, int, int)
 
     def __init__(self) -> None:
-        super().__init__("此步骤没有截图")
+        super().__init__(tr("此步骤没有截图"))
         self.setAlignment(Qt.AlignCenter)
         self.setMinimumSize(320, 180)
         self.setStyleSheet(
@@ -225,7 +226,7 @@ class ScreenshotPreview(QLabel):
         self._drag_handle = None
         self._source = pixmap
         self._source_rect = None
-        self.setText("此步骤没有截图" if pixmap.isNull() else "")
+        self.setText(tr("此步骤没有截图") if pixmap.isNull() else "")
         self.update()
 
     def scale_view(self, factor, anchor=None):
@@ -368,13 +369,13 @@ class StepBlock(QFrame):
             f"background:{tokens['primary']};color:{tokens['primary_foreground']};"
             "border-radius:10px;font-size:12px;font-weight:500;"
         )
-        self.title_label = QLabel(step.title or f"步骤 {step.index}")
+        self.title_label = QLabel(step.title or tr('步骤 {index}', index=step.index))
         self.title_label.setStyleSheet("font-size:15px;font-weight:600;")
         self.title_edit = QLineEdit(step.title or "")
-        self.title_edit.setPlaceholderText(f"步骤 {step.index} 标题")
-        self.up_button = owner._icon_button("chevron-up", "上移")
-        self.down_button = owner._icon_button("chevron-down", "下移")
-        self.delete_button = owner._icon_button("trash", "删除这一步")
+        self.title_edit.setPlaceholderText(tr('步骤 {index} 标题', index=step.index))
+        self.up_button = owner._icon_button("chevron-up", tr("上移"))
+        self.down_button = owner._icon_button("chevron-down", tr("下移"))
+        self.delete_button = owner._icon_button("trash", tr("删除这一步"))
         self.up_button.clicked.connect(lambda: owner.move_block(step, -1))
         self.down_button.clicked.connect(lambda: owner.move_block(step, 1))
         self.delete_button.clicked.connect(lambda: owner.delete_block(step))
@@ -396,46 +397,46 @@ class StepBlock(QFrame):
         detail.setSpacing(6)
 
         control_row = QHBoxLayout()
-        control_label = QLabel("控件名称")
-        control_label.setFixedWidth(56)
+        control_label = QLabel(tr("控件名称"))
+        control_label.setFixedWidth(max(56, control_label.sizeHint().width()))
         control_label.setStyleSheet("font-size:12px;")
         self.control_edit = QLineEdit(step.control_name or "")
         self.control_edit.setMinimumWidth(100)
-        self.control_edit.setPlaceholderText("自动识别")
+        self.control_edit.setPlaceholderText(tr("自动识别"))
         control_row.addWidget(control_label)
         control_row.addWidget(self.control_edit)
         detail.addLayout(control_row)
 
         action_row = QHBoxLayout()
-        action_label = QLabel("动作类型")
-        action_label.setFixedWidth(56)
+        action_label = QLabel(tr("动作类型"))
+        action_label.setFixedWidth(max(56, action_label.sizeHint().width()))
         action_label.setStyleSheet("font-size:12px;")
         self.action_combo = QComboBox()
-        self.action_combo.addItem("左键点击", "left_click")
-        self.action_combo.addItem("双击", "double_click")
-        self.action_combo.addItem("右键点击", "right_click")
-        self.action_combo.addItem("中键点击", "middle_click")
-        self.action_combo.addItem("拖动", "drag")
-        self.action_combo.addItem("框选", "select_rect")
-        self.action_combo.addItem("向上滚动", "scroll_up")
-        self.action_combo.addItem("向下滚动", "scroll_down")
-        self.action_combo.addItem("向左滚动", "scroll_left")
-        self.action_combo.addItem("向右滚动", "scroll_right")
-        self.action_combo.addItem("快捷键", "shortcut")
-        self.action_combo.addItem("按键", "press_key")
-        self.action_combo.addItem("按 Enter", "press_enter")
-        self.action_combo.addItem("按 Tab", "press_tab")
-        self.action_combo.addItem("按 Esc", "press_escape")
-        self.action_combo.addItem("按上方向键", "press_up")
-        self.action_combo.addItem("按下方向键", "press_down")
-        self.action_combo.addItem("按左方向键", "press_left")
-        self.action_combo.addItem("按右方向键", "press_right")
-        self.action_combo.addItem("按 Delete", "press_delete")
-        self.action_combo.addItem("按 Home", "press_home")
-        self.action_combo.addItem("按 End", "press_end")
-        self.action_combo.addItem("按 Page Up", "press_page_up")
-        self.action_combo.addItem("按 Page Down", "press_page_down")
-        self.action_combo.addItem("备注", "note")
+        self.action_combo.addItem(tr("左键点击"), "left_click")
+        self.action_combo.addItem(tr("双击"), "double_click")
+        self.action_combo.addItem(tr("右键点击"), "right_click")
+        self.action_combo.addItem(tr("中键点击"), "middle_click")
+        self.action_combo.addItem(tr("拖动"), "drag")
+        self.action_combo.addItem(tr("框选"), "select_rect")
+        self.action_combo.addItem(tr("向上滚动"), "scroll_up")
+        self.action_combo.addItem(tr("向下滚动"), "scroll_down")
+        self.action_combo.addItem(tr("向左滚动"), "scroll_left")
+        self.action_combo.addItem(tr("向右滚动"), "scroll_right")
+        self.action_combo.addItem(tr("快捷键"), "shortcut")
+        self.action_combo.addItem(tr("按键"), "press_key")
+        self.action_combo.addItem(tr("按 Enter"), "press_enter")
+        self.action_combo.addItem(tr("按 Tab"), "press_tab")
+        self.action_combo.addItem(tr("按 Esc"), "press_escape")
+        self.action_combo.addItem(tr("按上方向键"), "press_up")
+        self.action_combo.addItem(tr("按下方向键"), "press_down")
+        self.action_combo.addItem(tr("按左方向键"), "press_left")
+        self.action_combo.addItem(tr("按右方向键"), "press_right")
+        self.action_combo.addItem(tr("按 Delete"), "press_delete")
+        self.action_combo.addItem(tr("按 Home"), "press_home")
+        self.action_combo.addItem(tr("按 End"), "press_end")
+        self.action_combo.addItem(tr("按 Page Up"), "press_page_up")
+        self.action_combo.addItem(tr("按 Page Down"), "press_page_down")
+        self.action_combo.addItem(tr("备注"), "note")
         self.action_combo.setCurrentIndex(
             max(0, self.action_combo.findData(step.action))
         )
@@ -447,18 +448,18 @@ class StepBlock(QFrame):
         self.input_edit = None
         if step.typed_runs and not step.has_secret():
             input_row = QHBoxLayout()
-            input_label = QLabel("最终输入")
-            input_label.setFixedWidth(56)
+            input_label = QLabel(tr("最终输入"))
+            input_label.setFixedWidth(max(56, input_label.sizeHint().width()))
             input_label.setStyleSheet("font-size:12px;")
             self.input_edit = QLineEdit(step.typed_text())
-            self.input_edit.setPlaceholderText("核对输入法最终提交的文字")
+            self.input_edit.setPlaceholderText(tr("核对输入法最终提交的文字"))
             self.input_edit.textEdited.connect(lambda _t: owner._touch())
             input_row.addWidget(input_label)
             input_row.addWidget(self.input_edit, 1)
             detail.addLayout(input_row)
 
         self.description_edit = QPlainTextEdit(step.description or "")
-        self.description_edit.setPlaceholderText("一句话描述这一步做了什么")
+        self.description_edit.setPlaceholderText(tr("一句话描述这一步做了什么"))
         self.description_edit.setFixedHeight(104)
         detail.addWidget(self.description_edit)
 
@@ -474,20 +475,20 @@ class StepBlock(QFrame):
         pane_layout_toolbar.setSpacing(6)
         toolbar.setObjectName("shotBar")
         toolbar.setStyleSheet("QFrame#shotBar{border:1px solid #748098;border-radius:8px;}")
-        self.replace_image_button = QPushButton("替换截图…")
+        self.replace_image_button = QPushButton(tr("替换截图…"))
         self.replace_image_button.setProperty("flat", True)
         self.replace_image_button.clicked.connect(lambda: owner.replace_image(step))
-        self.retaken_image_button = QPushButton("补拍截图")
+        self.retaken_image_button = QPushButton(tr("补拍截图"))
         self.retaken_image_button.setProperty("flat", True)
         self.retaken_image_button.clicked.connect(lambda: owner.retake_screenshot(step))
         self.redact_mode = QComboBox()
-        self.redact_mode.addItem("高斯模糊", "blur")
-        self.redact_mode.addItem("纯色遮挡", "solid")
-        self.blur_button = QPushButton("打码选区")
+        self.redact_mode.addItem(tr("高斯模糊"), "blur")
+        self.redact_mode.addItem(tr("纯色遮挡"), "solid")
+        self.blur_button = QPushButton(tr("打码选区"))
         self.blur_button.setProperty("primary", True)
         self.blur_button.setEnabled(False)
         self.blur_button.clicked.connect(lambda: owner.blur_selection(step, self))
-        self.undo_image_button = owner._icon_button("undo-2", "撤销截图修改")
+        self.undo_image_button = owner._icon_button("undo-2", tr("撤销截图修改"))
         self.undo_image_button.setEnabled(False)
         self.undo_image_button.clicked.connect(lambda: owner.undo_image_change(step))
         images = QHBoxLayout()
@@ -513,7 +514,7 @@ class StepBlock(QFrame):
                 self.redact_mode,
             ):
                 button.setEnabled(False)
-            self.preview.setToolTip("隐私模式下不会读取或修改截图。")
+            self.preview.setToolTip(tr("隐私模式下不会读取或修改截图。"))
 
         self.title_edit.textEdited.connect(lambda _t: owner._touch())
         self.control_edit.textEdited.connect(lambda _t: owner._touch())
@@ -533,7 +534,7 @@ class StepBlock(QFrame):
 
     def refresh_from_step(self) -> None:
         self.num.setText(str(self.step.index))
-        title = self.step.title or f"步骤 {self.step.index}"
+        title = self.step.title or tr('步骤 {index}', index=self.step.index)
         self.title_label.setText(title)
         self.title_edit.setText(self.step.title or "")
         self.control_edit.setText(self.step.control_name or "")
@@ -588,9 +589,12 @@ class SessionEditorDialog:
         parent=None,
         config=None,
     ) -> None:
+        from ..config import load_config
         from . import icons
         from .theme import apply_theme
 
+        config = config if config is not None else load_config()
+        set_language(config.language)
         self.session = session
         self.session_dir = session_dir
         self.allow_capture = allow_capture
@@ -616,7 +620,7 @@ class SessionEditorDialog:
                 self._save_fields(self._selected_step)
                 if self.session.to_dict() != self._initial:
                     choice = QMessageBox.question(
-                        inner, "关闭编辑器", "保存修改为本地草稿吗？关闭后不会导出教程。",
+                        inner, tr("关闭编辑器"), tr("保存修改为本地草稿吗？关闭后不会导出教程。"),
                         QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel,
                         QMessageBox.Save,
                     )
@@ -627,7 +631,7 @@ class SessionEditorDialog:
                 super().reject()
 
         dialog = ReviewDialog(parent)
-        dialog.setWindowTitle(f"{session.title or '整理录制步骤'} — SnapStep")
+        dialog.setWindowTitle(f"{session.title or tr('整理录制步骤')} — SnapStep")
         dialog.resize(1380, 820)
         root = QVBoxLayout(dialog)
         root.setContentsMargins(0, 0, 0, 0)
@@ -640,7 +644,7 @@ class SessionEditorDialog:
         bar_layout = QHBoxLayout(bar)
         bar_layout.setContentsMargins(16, 0, 12, 0)
         bar_layout.setSpacing(10)
-        self.doc_name = QLabel(session.title or "整理录制步骤")
+        self.doc_name = QLabel(session.title or tr("整理录制步骤"))
         self.doc_name.setMaximumWidth(280)
         self.doc_name.setStyleSheet("font-size:14px;font-weight:500;")
         self.doc_meta = QLabel(self._meta_text())
@@ -649,15 +653,15 @@ class SessionEditorDialog:
         bar_layout.addWidget(self.doc_meta)
         bar_layout.addStretch(1)
         self.mode = QComboBox()
-        self.mode.addItems(["剪辑工作台", "大图选帧", "教程校对"])
+        self.mode.addItems([tr("剪辑工作台"), tr("大图选帧"), tr("教程校对")])
         self.mode.setMinimumWidth(142)
-        self.mode.setToolTip("切换编辑器布局")
+        self.mode.setToolTip(tr("切换编辑器布局"))
         bar_layout.addWidget(self.mode)
-        self.skip_button = QPushButton("保存草稿")
+        self.skip_button = QPushButton(tr("保存草稿"))
         self.skip_button.setProperty("flat", True)
         self.skip_button.clicked.connect(self._skip)
-        self.finish_button = QPushButton("完成并导出")
-        self.finish_button.setToolTip("导出前请逐张检查输入法候选框、通知和敏感文字。")
+        self.finish_button = QPushButton(tr("完成并导出"))
+        self.finish_button.setToolTip(tr("导出前请逐张检查输入法候选框、通知和敏感文字。"))
         self.finish_button.setProperty("primary", True)
         self.finish_button.setIcon(icons.icon("download", "#ffffff"))
         self.finish_button.clicked.connect(self._accept)
@@ -682,7 +686,7 @@ class SessionEditorDialog:
         strip_layout.setContentsMargins(8, 12, 8, 8)
         strip_layout.setSpacing(2)
         strip_head = QHBoxLayout()
-        strip_label = QLabel("操作步骤")
+        strip_label = QLabel(tr("操作步骤"))
         strip_label.setStyleSheet("font-size:14px;font-weight:600;padding-left:6px;")
         self.strip_count = QLabel(str(len(session.steps)))
         self.strip_count.setProperty("muted", True)
@@ -693,13 +697,13 @@ class SessionEditorDialog:
         self.step_list = QListWidget()
         self.step_list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
         for label, keys, callback in (
-            ("合并", "Ctrl+M", self.merge_selected),
-            ("撤销", "Ctrl+Z", self.undo),
-            ("重做", "Ctrl+Y", self.redo),
+            (tr("合并"), "Ctrl+M", self.merge_selected),
+            (tr("撤销"), "Ctrl+Z", self.undo),
+            (tr("重做"), "Ctrl+Y", self.redo),
         ):
             button = QPushButton(label)
             button.setAutoDefault(False)
-            button.setToolTip(f"{label}步骤操作（列表中按 {keys}）")
+            button.setToolTip(tr('{action}步骤操作（列表中按 {keys}）', action=label, keys=keys))
             button.clicked.connect(callback)
             bar_layout.insertWidget(bar_layout.count() - 2, button)
             self._shortcut(keys, callback)
@@ -718,10 +722,10 @@ class SessionEditorDialog:
         self.preview.set_allow_capture(allow_capture)
         self.preview.selection_changed.connect(self.set_selection)
         self.preview.target_moved.connect(self._move_target)
-        self.preview_label = QLabel("步骤截图")
+        self.preview_label = QLabel(tr("步骤截图"))
         zoom.addWidget(self.preview_label)
         zoom.addStretch()
-        for text, factor in (("缩小", 0.8), ("适应窗口", 0), ("放大", 1.25)):
+        for text, factor in ((tr("缩小"), 0.8), (tr("适应窗口"), 0), (tr("放大"), 1.25)):
             button = QPushButton(text)
             button.clicked.connect(lambda _, value=factor: self.preview.scale_view(value))
             zoom.addWidget(button)
@@ -736,14 +740,14 @@ class SessionEditorDialog:
         page_layout = QVBoxLayout(self.page)
         page_layout.setContentsMargins(12, 12, 16, 12)
         page_layout.setSpacing(8)
-        page_layout.addWidget(QLabel("步骤详情"))
+        page_layout.addWidget(QLabel(tr("步骤详情")))
         self.steps_container = QWidget()
         self.steps_layout = QVBoxLayout(self.steps_container)
         self.steps_layout.setContentsMargins(0, 0, 0, 0)
         page_layout.addWidget(self.steps_container)
         page_layout.addSpacing(12)
-        page_layout.addWidget(QLabel("教程标题与简介"))
-        self.page_title = QLineEdit(session.title or "未命名教程")
+        page_layout.addWidget(QLabel(tr("教程标题与简介")))
+        self.page_title = QLineEdit(session.title or tr("未命名教程"))
         self.page_intro = QPlainTextEdit(session.intro or "")
         self.page_intro.setFixedHeight(70)
         page_layout.addWidget(self.page_title)
@@ -768,8 +772,8 @@ class SessionEditorDialog:
         self.page_intro.textChanged.connect(self._touch)
 
         self.status_label = QLabel(
-            "拖动红色标记调整目标 · 滚轮缩放 · 右键拖动画面 · 左键框选打码"
-            " · Ctrl / Shift 多选步骤 · Alt + ↑↓ 排序"
+            tr("拖动红色标记调整目标 · 滚轮缩放 · 右键拖动画面 · 左键框选打码"
+            " · Ctrl / Shift 多选步骤 · Alt + ↑↓ 排序")
         )
         self.status_label.setProperty("muted", True)
         self.status_label.setContentsMargins(16, 6, 16, 10)
@@ -827,7 +831,7 @@ class SessionEditorDialog:
     # ---------- 构建 ----------
 
     def _meta_text(self) -> str:
-        return f"{len(self.session.steps)} 步 · {self._when_text()} 录制"
+        return tr('{count} 步 · {when} 录制', count=len(self.session.steps), when=self._when_text())
 
     def _when_text(self) -> str:
         from ..recents import RecentSession
@@ -895,7 +899,7 @@ class SessionEditorDialog:
                 self.step_list.item(index).setIcon(QIcon(pixmap))
 
     def _strip_text(self, step: Step) -> str:
-        title = step.title or f"步骤 {step.index}"
+        title = step.title or tr('步骤 {index}', index=step.index)
         return f"{step.index}  {title}\n     {step_summary(step)}"
 
     def _refresh_strip_count(self) -> None:
@@ -911,7 +915,9 @@ class SessionEditorDialog:
         if self._selection_owner:
             previous = self._selection_owner.step
             self._selection_owner.set_selected(False)
-            self._selection_owner.title_label.setText(previous.title or f"步骤 {previous.index}")
+            self._selection_owner.title_label.setText(
+                previous.title or tr("步骤 {index}", index=previous.index)
+            )
             self.step_list.item(self.blocks.index(self._selection_owner)).setText(
                 self._strip_text(previous)
             )
@@ -942,7 +948,7 @@ class SessionEditorDialog:
 
     def _preview_frame(self, frame):
         self.preview.set_frame(frame)
-        self.preview_label.setText("录屏预览 · 尚未应用")
+        self.preview_label.setText(tr("录屏预览 · 尚未应用"))
         self.preview.set_allow_capture(False)
         self.set_selection(None)
 
@@ -960,11 +966,11 @@ class SessionEditorDialog:
             path = save_screenshot(timeline.image, self.session_dir, row + 1, "png",
                                    f"-pick-{uuid.uuid4().hex[:8]}")
         except OSError as exc:
-            self.status_label.setText(f"保存画面失败：{exc}")
+            self.status_label.setText(tr('保存画面失败：{error}', error=exc))
             return
         self._checkpoint()
         if insert:
-            item = Step(action="note", title="补充说明", screenshot=path,
+            item = Step(action="note", title=tr("补充说明"), screenshot=path,
                         event_ms=timeline.stamp, frame_ms=timeline.stamp,
                         monitor_left=step.monitor_left if step else self.session.video_left,
                         monitor_top=step.monitor_top if step else self.session.video_top,
@@ -976,7 +982,7 @@ class SessionEditorDialog:
             step.screenshot = path
             step.frame_ms = timeline.stamp
             self._show_block_image(step)
-        self.status_label.setText("画面已应用。可继续修改说明、打码，或点击撤销。")
+        self.status_label.setText(tr("画面已应用。可继续修改说明、打码，或点击撤销。"))
 
     def _save_fields(self, step: Step | None) -> None:
         if step is None or self._loading:
@@ -1034,7 +1040,7 @@ class SessionEditorDialog:
             step.description = updated.description
             self._selection_owner.description_edit.setPlainText(step.description or '')
         self._touch()
-        self.status_label.setText('已调整标记位置，可拖动红色标记继续调整，或点击撤销。')
+        self.status_label.setText(tr('已调整标记位置，可拖动红色标记继续调整，或点击撤销。'))
 
     def _touch(self) -> None:
         self._dirty = True
@@ -1099,7 +1105,7 @@ class SessionEditorDialog:
     def delete_block(self, step: Step) -> None:
         rows = self._rows(step)
         if not rows or len(rows) == len(self.session.steps):
-            self.status_label.setText("请至少保留一个步骤。")
+            self.status_label.setText(tr("请至少保留一个步骤。"))
             return
         self._checkpoint()
         for row in reversed(rows):
@@ -1109,7 +1115,7 @@ class SessionEditorDialog:
     def merge_selected(self):
         rows = self._rows(self._selected_step)
         if len(rows) < 2 or rows[-1] - rows[0] + 1 != len(rows):
-            self.status_label.setText("请选择至少两个连续步骤。合并后保留首步动作和截图。")
+            self.status_label.setText(tr("请选择至少两个连续步骤。合并后保留首步动作和截图。"))
             return
         self._checkpoint()
         steps = self.session.steps
@@ -1121,7 +1127,7 @@ class SessionEditorDialog:
         first.typed_runs = [run for step in group for run in step.typed_runs]
         del steps[rows[0]+1:rows[-1]+1]
         self._reload_lists([rows[0]])
-        self.status_label.setText("已合并说明并保留首步动作和截图。可点击撤销恢复。")
+        self.status_label.setText(tr("已合并说明并保留首步动作和截图。可点击撤销恢复。"))
 
     def _renumber(self) -> None:
         for index, step in enumerate(self.session.steps, start=1):
@@ -1159,9 +1165,9 @@ class SessionEditorDialog:
     def replace_image(self, step: Step) -> None:
         source, _ = QFileDialog.getOpenFileName(
             self._dialog,
-            "选择步骤截图",
+            tr("选择步骤截图"),
             str(Path.home()),
-            "图片 (*.png *.jpg *.jpeg *.bmp)",
+            tr("图片 (*.png *.jpg *.jpeg *.bmp)"),
         )
         if not source:
             return
@@ -1173,19 +1179,19 @@ class SessionEditorDialog:
             with Image.open(source) as opened:
                 opened.convert("RGB").save(destination, format="PNG")
         except (OSError, ValueError) as exc:
-            self.status_label.setText(f"替换失败：{exc}")
+            self.status_label.setText(tr('替换失败：{error}', error=exc))
             return
         self._remember_image(step)
         step.screenshot = destination.relative_to(self.session_dir).as_posix()
         self._show_block_image(step)
-        self.status_label.setText("已替换截图。")
+        self.status_label.setText(tr("已替换截图。"))
 
     def retake_screenshot(self, step: Step) -> None:
         if not self.allow_capture:
             return
         self._save_fields(step)
         self._dialog.hide()
-        self.status_label.setText("请切换到要补拍的界面，2 秒后截图。")
+        self.status_label.setText(tr("请切换到要补拍的界面，2 秒后截图。"))
         QTimer.singleShot(2000, lambda: self._capture_retake(step))
 
     def _capture_retake(self, step: Step) -> None:
@@ -1209,10 +1215,10 @@ class SessionEditorDialog:
             )
             step.cand_immediate = None
             step.cand_settled = None
-            self.status_label.setText("已补拍截图。")
+            self.status_label.setText(tr("已补拍截图。"))
             self._show_block_image(step)
         except Exception as exc:
-            self.status_label.setText(f"补拍失败：{exc}")
+            self.status_label.setText(tr('补拍失败：{error}', error=exc))
         finally:
             self._dialog.show()
             self._dialog.raise_()
@@ -1232,7 +1238,7 @@ class SessionEditorDialog:
             mode = block.redact_mode.currentData()
             redact_image_region(source, destination, self._selected_rect, mode=mode)
         except (OSError, ValueError) as exc:
-            self.status_label.setText(f"打码失败：{exc}")
+            self.status_label.setText(tr('打码失败：{error}', error=exc))
             return
         self._remember_image(step)
         step.screenshot = destination.relative_to(self.session_dir).as_posix()
@@ -1240,7 +1246,7 @@ class SessionEditorDialog:
         self._selected_rect = None
         block.blur_button.setEnabled(False)
         block.undo_image_button.setEnabled(True)
-        self.status_label.setText("已打码所选区域。")
+        self.status_label.setText(tr("已打码所选区域。"))
 
     def undo_image_change(self, step: Step) -> None:
         previous = self._undo_image_paths.pop(id(step), None)
@@ -1252,7 +1258,7 @@ class SessionEditorDialog:
         if block is not None:
             block.undo_image_button.setEnabled(False)
         self._selected_rect = None
-        self.status_label.setText("已撤销上一次截图修改。")
+        self.status_label.setText(tr("已撤销上一次截图修改。"))
 
     def _block_for(self, step: Step) -> StepBlock | None:
         for block in self.blocks:
@@ -1273,7 +1279,7 @@ class SessionEditorDialog:
         if self.timeline:
             self.timeline.select(step)
         self.preview.set_allow_capture(self.allow_capture)
-        self.preview_label.setText(f"第 {step.index} 步 · 当前截图")
+        self.preview_label.setText(tr('第 {index} 步 · 当前截图', index=step.index))
         self.set_selection(None)
         block.preview.set_image(path)
         self.preview.set_target(step)
@@ -1299,7 +1305,9 @@ class SessionEditorDialog:
         try:
             self.session.save(self.session_dir)
         except OSError as exc:
-            QMessageBox.critical(self._dialog, "保存失败", f"会话无法保存：\n{exc}")
+            QMessageBox.critical(
+                self._dialog, tr("保存失败"), tr("会话无法保存：\n{error}", error=exc)
+            )
             return False
         return True
 

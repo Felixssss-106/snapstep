@@ -269,6 +269,7 @@ def cmd_config(args, cfg: Config) -> int:
 def _config_to_dict(cfg: Config) -> dict:
     data = {
         "hotkey": cfg.hotkey,
+        "language": cfg.language,
         "capture": {f.name: getattr(cfg.capture, f.name) for f in dc_fields(cfg.capture)},
         "privacy": {f.name: getattr(cfg.privacy, f.name) for f in dc_fields(cfg.privacy)},
         "api": {f.name: getattr(cfg.api, f.name) for f in dc_fields(cfg.api)},
@@ -309,17 +310,17 @@ def _set_key(cfg: Config, key: str, value: str) -> None:
     else:
         if key == "api.protocol" and value.lower() not in ("openai", "anthropic"):
             raise ValueError("api.protocol 仅支持 openai 或 anthropic")
-        if key == "api.language" and value.lower() not in ("zh", "en"):
-            raise ValueError("api.language 仅支持 zh 或 en")
+        if key in ("language", "api.language") and value.lower() not in ("zh", "en"):
+            raise ValueError(f"{key} 仅支持 zh 或 en")
         if key == "export.format" and value.lower() not in ("md", "html", "docx", "pdf"):
             raise ValueError("export.format 仅支持 md、html、docx 或 pdf")
-        lower_keys = ("api.protocol", "api.language", "export.format")
+        lower_keys = ("language", "api.protocol", "api.language", "export.format")
         normalized = value.lower() if key in lower_keys else value
         setattr(target, leaf, normalized)
 
 
 def _valid_keys(cfg: Config) -> list[str]:
-    keys = ["hotkey"]
+    keys = ["hotkey", "language"]
     for section in ("capture", "privacy", "api", "export"):
         obj = getattr(cfg, section)
         keys += [f"{section}.{f.name}" for f in dc_fields(obj)]
